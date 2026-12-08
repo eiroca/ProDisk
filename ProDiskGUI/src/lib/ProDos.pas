@@ -19,84 +19,95 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 *)
 unit ProDos;
 
+{$MODE Delphi}
+
 interface
+
+const
+  BlockSize = 512;
+  RootBlock = 2;
 
 type
   PProDosDate = ^TProDosDate;
-  TProDosDate   = packed array[0..1] of word;
+  TProDosDate = packed array[0..1] of uint16;
 
   PProDosChain = ^TProDosChain;
+
   TProDosChain = packed record
-    PrvBlk: word;
-    NxtBlk: word;
+    PrvBlk: uint16;
+    NxtBlk: uint16;
   end;
 
   PProDosName = ^TProDosName;
-  TProDosName = packed array[1..15] of AnsiChar;
+  TProDosName = packed array[1..15] of ansichar;
 
   PProDosItem = ^TProDosItem;
+
   TProDosItem = packed record
-    KndLen: byte;
-    Name  : TProDosName;
-    UnUsed: packed array[0..22] of byte;
+    KndLen: uint8;
+    Name: TProDosName;
+    UnUsed: packed array[0..22] of uint8;
   end;
 
   PProDosVolItem = ^TProDosVolItem;
+
   TProDosVolItem = packed record
-    KndLen  : byte;
-    VolName : TProDosName;
-    UnUsed  : packed array[0..7] of byte;
+    KndLen: uint8;
+    VolName: TProDosName;
+    UnUsed: packed array[0..7] of uint8;
     CreaDate: TProDosDate;
-    VerPro  : byte;
-    MinPro  : byte;
-    Access  : byte;
-    ItmLen  : byte;
-    ItmInBlk: byte;
-    NumItem : word;
-    VBMBlk  : word;
-    NumBlk  : word;
+    VerPro: uint8;
+    MinPro: uint8;
+    Access: uint8;
+    ItmLen: uint8;
+    ItmInBlk: uint8;
+    NumItem: uint16;
+    VBMBlk: uint16;
+    TotalBlk: uint16;
   end;
 
   PProDosDirItem = ^TProDosDirItem;
+
   TProDosDirItem = packed record
-    KndLen  : byte;
-    SubName : TProDosName;
-    UnUsed  : packed array[0..7] of byte;
+    KndLen: uint8;
+    SubName: TProDosName;
+    UnUsed: packed array[0..7] of uint8;
     CreaDate: TProDosDate;
-    VerPro  : byte;
-    MinPro  : byte;
-    Access  : byte;
-    ItmLen  : byte;
-    ItmInBlk: byte;
-    NumItem : word;
-    PrntBlk : word;
-    PrntPos : byte;
-    PrntItSz: byte;
+    VerPro: uint8;
+    MinPro: uint8;
+    Access: uint8;
+    ItmLen: uint8;
+    ItmInBlk: uint8;
+    NumItem: uint16;
+    PrntBlk: uint16;
+    PrntPos: uint8;
+    PrntItSz: uint8;
   end;
 
   PProDosFileItem = ^TProDosFileItem;
+
   TProDosFileItem = packed record
-    KndLen  : byte;
+    KndLen: uint8;
     FileName: TProDosName;
-    Kind    : byte;
-    PosBlk  : word;
-    SizBlk  : word;
-    Size    : packed array[0..2] of byte;
+    Kind: uint8;
+    PosBlk: uint16;
+    SizBlk: uint16;
+    Size: packed array[0..2] of uint8;
     CreaDate: TProDosDate;
-    VerPro  : byte;
-    MinPro  : byte;
-    Access  : byte;
-    AuxBit  : word;
+    VerPro: uint8;
+    MinPro: uint8;
+    Access: uint8;
+    AuxBit: uint16;
     ModiDate: TProDosDate;
-    NumBlk  : word;
+    NumBlk: uint16;
   end;
 
 const
   af_Delete = 128;
-  af_Rename =  64;
-  af_Modify =  32;
-  af_Write  =   2;
-  af_Read   =   1;
+  af_Rename = 64;
+  af_Modify = 32;
+  af_Write = 2;
+  af_Read = 1;
 
 const
   ProDosExt: array[0..255] of string = (
@@ -133,13 +144,13 @@ const
     'CMD', '$F1', '$F2', '$F3', '$F4', '$F5', '$F6', '$F7',
     '$F8', '$F9', 'INT', 'IVR', 'BAS', 'VAR', 'REL', 'SYS');
 
-function  GetName(Itm: PProDosItem): string;
+function GetName(Itm: PProDosItem): string;
 procedure SetName(Itm: PProDosItem; aName: string);
 
-function Ext2Knd(Ext: string): byte;
-function Knd2Ext(Kind: byte): string;
+function Ext2Knd(Ext: string): uint8;
+function Knd2Ext(Kind: uint8): string;
 
-function  MsDosName(Itm: PProDosFileItem): string;
+function MsDosName(Itm: PProDosFileItem): string;
 
 implementation
 
@@ -151,7 +162,7 @@ var
   Len: integer;
 begin
   with Itm^ do begin
-    Len:= KndLen and $0F;
+    Len := KndLen and $0F;
     SetLength(Result, Len);
     Move(Name, Result[1], Len);
   end;
@@ -161,33 +172,41 @@ procedure SetName(Itm: PProDosItem; aName: string);
 var
   Len: integer;
 begin
-  Len:= length(aName);
-  if Len > 15 then Len:= 15;
+  Len := length(aName);
+  if Len > 15 then begin
+    Len := 15;
+  end;
   with Itm^ do begin
-    KndLen:= (KndLen and $F0) or Len;
+    KndLen := (KndLen and $F0) or Len;
     FillChar(Name, SizeOf(Name), ' ');
     Move(aName[1], Name, Len);
   end;
 end;
 
-function Ext2Knd(Ext: string): byte;
+function Ext2Knd(Ext: string): uint8;
 var
   i: integer;
 begin
-  Result:= $06; (* dafault Binary *)
+  Result := $06; (* dafault Binary *)
   if Ext <> '' then begin
-    if Ext[1] = '.' then Delete(Ext,1,1);
-    for i:= 1 to length(Ext) do Ext[i]:= UpCase(Ext[i]);
-    for i:= 0 to 255 do if ProDosExt[i] = Ext then begin
-      Result:= i;
-      break;
+    if Ext[1] = '.' then begin
+      Delete(Ext, 1, 1);
+    end;
+    for i := 1 to length(Ext) do begin
+      Ext[i] := UpCase(Ext[i]);
+    end;
+    for i := 0 to 255 do begin
+      if ProDosExt[i] = Ext then begin
+        Result := i;
+        break;
+      end;
     end;
   end;
 end;
 
-function Knd2Ext(Kind: byte): string;
+function Knd2Ext(Kind: uint8): string;
 begin
-  Result:= ProDosExt[Kind];
+  Result := ProDosExt[Kind];
 end;
 
 function MsDosName(Itm: PProDosFileItem): string;
@@ -197,22 +216,32 @@ var
   Len: integer;
 begin
   with Itm^ do begin
-    Len:= KndLen and $0F;
+    Len := KndLen and $0F;
     SetLength(Result, Len);
     Move(FileName, Result[1], Len);
-    for ps:= 1 to Length(Result) do if Result[ps]='.' then Delete(Result,ps,1);
-    if Length(Result)>8 then SetLength(Result, 8);
-    tmp:= Result+'.'+Knd2Ext(Itm^.Kind);
+    for ps := 1 to Length(Result) do begin
+      if Result[ps] = '.' then begin
+        Delete(Result, ps, 1);
+      end;
+    end;
+    if Length(Result) > 8 then begin
+      SetLength(Result, 8);
+    end;
+    tmp := Result + '.' + Knd2Ext(Itm^.Kind);
     if FileExists(tmp) then begin
-      ps:= Length(Result)+1; if ps > 8 then ps:= 8;
+      ps := Length(Result) + 1;
+      if ps > 8 then begin
+        ps := 8;
+      end;
       SetLength(Result, ps);
-      Result[ps]:= '0';
-      tmp:= Result+'.'+Knd2Ext(Kind);
-      while FileExists(tmp) do Inc(tmp[ps]);
+      Result[ps] := '0';
+      tmp := Result + '.' + Knd2Ext(Kind);
+      while FileExists(tmp) do begin
+        Inc(tmp[ps]);
+      end;
     end;
   end;
-  Result:= tmp;
+  Result := tmp;
 end;
 
 end.
-

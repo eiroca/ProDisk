@@ -1,5 +1,5 @@
 (* GPL > 3.0
-Copyright (C) 1996-2008 eIrOcA Enrico Croce & Simona Burzio
+Copyright (C) 1996-2026 eIrOcA Enrico Croce & Simona Burzio
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -16,30 +16,21 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 *)
 (*
  @author(Enrico Croce)
+ Program: ProDisk - C.L.I., shows Prodos HD, does file(s) import/exeport
 *)
-unit FProDosDisk;
+program ProDisk;
 
-interface
+{$MODE Delphi}
 
-uses Windows, Classes, Graphics, Forms, Controls, StdCtrls;
+{$APPTYPE CONSOLE}
 
-type
-  TfmProDosDisk = class(TForm)
-    procedure FormClose(Sender: TObject; var Action: TCloseAction);
-  private
-    { Private declarations }
-  public
-    { Public declarations }
-    path: string;
-  end;
+{$R *.res}
 
-implementation
+uses
+  SysUtils,
+  uProDisk in 'lib\uProDisk.pas',
+  uProDos in 'lib\uProDos.pas';
 
-{$R *.dfm}
-
-procedure TfmProDosDisk.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
-  Action := caFree;
-end;
-
+  Main;
 end.

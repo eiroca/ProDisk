@@ -19,6 +19,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 *)
 unit FileSys;
 
+{$MODE Delphi}
+
 interface
 
 uses
@@ -145,7 +147,7 @@ end;
 
 procedure TFSVolume.CheckActive(AnActiveState: boolean);
 begin
-  if Active<>AnActiveState then begin
+  if Active <> AnActiveState then begin
     raise EFSError.Create('Volume is not ready');
   end;
 end;

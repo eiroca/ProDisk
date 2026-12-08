@@ -19,10 +19,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 *)
 unit ProDosUt;
 
+{$MODE Delphi}
+
 interface
 
 uses
-  Prodos, ProDosFS;
+  ProDos, ProDosFS;
 
 type
   TNameStr = string[15];
@@ -115,7 +117,7 @@ begin
       Writeln('Item in block: ', ItmInBlk);
       Writeln('Num of items : ', NumItem);
       Writeln('VBM position : ', VBMBlk);
-      Writeln('Num of Bloks : ', NumBlk);
+      Writeln('Num of Blocks: ', TotalBlk);
     end
     else begin
       Writeln('/',Name, ' Access:', PrintAccess(Access));

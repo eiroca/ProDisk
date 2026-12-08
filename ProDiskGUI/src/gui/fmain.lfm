@@ -1,0 +1,31 @@
+object fmMain: TfmMain
+  Left = 410
+  Height = 240
+  Top = 32
+  Width = 320
+  Caption = 'fmMain'
+  Menu = mMain
+  LCLVersion = '4.8.0.0'
+  OnCreate = FormCreate
+  object mMain: TMainMenu
+    Left = 76
+    Top = 52
+    object File1: TMenuItem
+      Caption = '&File'
+      object N1: TMenuItem
+        Caption = '-'
+      end
+      object miAbout: TMenuItem
+        Caption = '&About'
+        OnClick = miAboutClick
+      end
+      object N2: TMenuItem
+        Caption = '-'
+      end
+      object Exit1: TMenuItem
+        Caption = 'E&xit'
+        OnClick = Exit1Click
+      end
+    end
+  end
+end
