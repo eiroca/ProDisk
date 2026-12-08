@@ -42,6 +42,14 @@
         <UnitName Value="FMain"/>
       </Unit>
       <Unit>
+        <Filename Value="gui/fvol.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="fmVol"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+        <UnitName Value="FVol"/>
+      </Unit>
+      <Unit>
         <Filename Value="lib/FileSys.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

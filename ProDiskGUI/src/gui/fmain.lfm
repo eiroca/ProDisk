@@ -1,9 +1,10 @@
 object fmMain: TfmMain
   Left = 410
-  Height = 240
+  Height = 480
   Top = 32
-  Width = 320
+  Width = 640
   Caption = 'fmMain'
+  FormStyle = fsMDIForm
   Menu = mMain
   LCLVersion = '4.8.0.0'
   OnCreate = FormCreate
@@ -12,6 +13,11 @@ object fmMain: TfmMain
     Top = 52
     object File1: TMenuItem
       Caption = '&File'
+      object miOpen: TMenuItem
+        Caption = '&Open...'
+        ShortCut = 16463
+        OnClick = miOpenClick
+      end
       object N1: TMenuItem
         Caption = '-'
       end
@@ -27,5 +33,11 @@ object fmMain: TfmMain
         OnClick = Exit1Click
       end
     end
+  end
+  object odHDV: TOpenDialog
+    Filter = 'ProDOS disk images|*.hdv;*.po;*.2mg|All files (*.*)|*.*'
+    Options = [ofFileMustExist, ofEnableSizing]
+    Left = 112
+    Top = 52
   end
 end

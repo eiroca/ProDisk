@@ -337,35 +337,36 @@ end;
 
 function PrintAccess(Access: byte): string;
 begin
+  Result := '';
   if (Access and af_Delete) <> 0 then begin
-    Result := '+d';
+    Result := Result + '+d';
   end
   else begin
-    Result := '-d';
+    Result := Result + '-d';
   end;
   if (Access and af_Rename) <> 0 then begin
-    Result := '+n';
+    Result := Result + '+n';
   end
   else begin
-    Result := '-n';
+    Result := Result + '-n';
   end;
   if (Access and af_Modify) <> 0 then begin
-    Result := '+a';
+    Result := Result + '+a';
   end
   else begin
-    Result := '-a';
+    Result := Result + '-a';
   end;
   if (Access and af_Write) <> 0 then begin
-    Result := '+w';
+    Result := Result + '+w';
   end
   else begin
-    Result := '-w';
+    Result := Result + '-w';
   end;
   if (Access and af_Read) <> 0 then begin
-    Result := '+r';
+    Result := Result + '+r';
   end
   else begin
-    Result := '-r';
+    Result := Result + '-r';
   end;
 end;
 
@@ -441,12 +442,10 @@ function Ext2Knd(Exte: ExtStr): byte;
 var
   i: integer;
 begin
-  if Exte[1] = '.' then begin
+  if (Exte <> '') and (Exte[1] = '.') then begin
     Delete(Exte, 1, 1);
   end;
-  for i := 1 to 3 do begin
-    Exte[i] := UpCase(Exte[i]);
-  end;
+  Exte := UpperCase(Exte);
   Ext2Knd := $06; (* dafault Binary *)
   for i := 1 to NumExt do begin
     if Exten[i].Ext = Exte then begin
@@ -648,7 +647,7 @@ begin
       NumBlk := Vol.NumBlk;
       Resto := NumBlk mod 8;
       BlkFree := 0;
-      Size := (longint(NumBlk) + SizeOfBlock - 1) div (512 * 8);
+      Size := (longint(NumBlk) + (SizeOfBlock * 8) - 1) div (SizeOfBlock * 8);
       Last := 0;
       Changed := False;
       for i := 0 to Size - 1 do begin
@@ -704,7 +703,10 @@ var
   Msk: byte;
 begin
   with Disk.VBM^ do begin
-    for i := Last to NumBlk do begin
+    if NumBlk = 0 then begin
+      Error(ErrNoFreeBlk);
+    end;
+    for i := Last to NumBlk - 1 do begin
       if SeekBitBlock(Disk, i, mp, Ofs, Msk) then begin
         Last := i;
         GetFreeBlock := i;
@@ -817,42 +819,52 @@ var
   Itm: pointer;
   Pos: word;
   i: word;
+  Kind: byte;
 begin
   Pos := 4;
   with Disk do begin
     ReadBlock(Dsk, DirBlk, Buf);
     Move(Buf[4], Dir, SizeOf(Dir));
     i := 0;
-    repeat
-      Inc(i);
-      if Pos >= 511 then begin
+    while i < Dir.NumItem do begin
+      if Pos + Dir.ItmLen > SizeOfBlock then begin
+        if Lnk[1] = 0 then begin
+          break;
+        end;
         Pos := 4;
         ReadBlock(Dsk, Lnk[1], Buf);
       end;
       Itm := @Buf[Pos];
-      case (PVolItem(Itm)^.KndLen and $F0) shr 4 of
+      Kind := (PVolItem(Itm)^.KndLen and $F0) shr 4;
+      case Kind of
         $0F: begin
           PrintVolItem(Itm, Ext);
+          Inc(i);
         end;
         $0E: begin
           PrintSubItem(Itm, Ext);
+          Inc(i);
         end;
         $0D: begin
           PrintSubFileItem(Itm, Ext);
+          Inc(i);
         end;
         1..3: begin
           PrintFileItem(Itm, Ext);
+          Inc(i);
         end;
         0: begin
-          PrintFileItem(Itm, Ext);
-          Dec(i);
+          (* empty or deleted entry *)
+        end;
+        else begin
+          Inc(i);
         end;
       end;
-      if (i mod 20) = 0 then begin
+      if (i > 0) and ((i mod 20) = 0) then begin
         WaitReturn;
       end;
       Inc(Pos, Dir.ItmLen);
-    until i > Dir.NumItem;
+    end;
   end;
 end;
 
@@ -870,8 +882,11 @@ begin
     ReadBlock(Dsk, DirBlk, Buf);
     Move(Buf[4], Dir, SizeOf(Dir));
     i := 0;
-    repeat
-      if Pos >= 511 then begin
+    while i < Dir.NumItem do begin
+      if Pos + Dir.ItmLen > SizeOfBlock then begin
+        if Lnk[1] = 0 then begin
+          break;
+        end;
         Pos := 4;
         ReadBlock(Dsk, Lnk[1], Buf);
       end;
@@ -886,7 +901,7 @@ begin
         end;
       end;
       Inc(Pos, Dir.ItmLen);
-    until i > Dir.NumItem;
+    end;
   end;
   Result := False;
 end;
@@ -988,29 +1003,35 @@ var
   Pos: word;
   i: word;
   Name: PathStr;
+  Kind: byte;
 begin
   Pos := 4;
   with Disk do begin
     ReadBlock(Dsk, DirBlk, Buf);
     Move(Buf[4], Dir, SizeOf(Dir));
     i := 0;
-    repeat
-      Inc(i);
-      if Pos >= 511 then begin
+    while i < Dir.NumItem do begin
+      if Pos + Dir.ItmLen > SizeOfBlock then begin
+        if Lnk[1] = 0 then begin
+          break;
+        end;
         Pos := 4;
         ReadBlock(Dsk, Lnk[1], Buf);
       end;
       Itm := @Buf[Pos];
-      case (Itm^.KndLen and $F0) shr 4 of
-        1..3: begin
-          Name := GetName(Itm, True);
-          Name := MsDosName(Name, Itm^.Kind);
-          Writeln('Exporting... ', Name);
-          ExportFile(Disk, Itm^, Name);
-        end;
+      Kind := (Itm^.KndLen and $F0) shr 4;
+      if (Kind >= 1) and (Kind <= 3) then begin
+        Name := GetName(Itm, True);
+        Name := MsDosName(Name, Itm^.Kind);
+        Writeln('Exporting... ', Name);
+        ExportFile(Disk, Itm^, Name);
+        Inc(i);
+      end
+      else if Kind <> 0 then begin
+        Inc(i);
       end;
       Inc(Pos, Dir.ItmLen);
-    until i > Dir.NumItem;
+    end;
   end;
 end;
 
@@ -1112,7 +1133,7 @@ begin
     Pos := 4;
     Blk := DirBlk;
     repeat
-      if Pos >= 511 then begin
+      if Pos + Dir.ItmLen > SizeOfBlock then begin
         Pos := 4;
         if Lnk[1] = 0 then begin (* make new dir blk *)
           NewBlk := GetFreeBlock(Disk);
@@ -1131,7 +1152,7 @@ begin
         end;
       end;
       if (PFileItem(@Buf[Pos])^.KndLen and $F0) = 0 then begin
-        NumBlk := Blk;
+        NumBlk := DirBlk;
         PFileItem(@Buf[Pos])^ := Item;
         WriteBlock(Dsk, Blk, Buf);
         break;

@@ -28,6 +28,9 @@ const
   RootBlock = 2;
 
 type
+  PBlock = ^TBlock;
+  TBlock = array[0..BlockSize - 1] of uint8;
+
   PProDosDate = ^TProDosDate;
   TProDosDate = packed array[0..1] of uint16;
 
@@ -40,14 +43,6 @@ type
 
   PProDosName = ^TProDosName;
   TProDosName = packed array[1..15] of ansichar;
-
-  PProDosItem = ^TProDosItem;
-
-  TProDosItem = packed record
-    KndLen: uint8;
-    Name: TProDosName;
-    UnUsed: packed array[0..22] of uint8;
-  end;
 
   PProDosVolItem = ^TProDosVolItem;
 
@@ -102,6 +97,32 @@ type
     NumBlk: uint16;
   end;
 
+  PProDosItem = ^TProDosItem;
+
+  TProDosItem = packed record
+    KndLen: uint8;
+    Name: TProDosName;
+    UnUsed: packed array[0..22] of uint8;
+  end;
+
+  TProDosMultiItem = packed record
+    case integer of
+      0: (volume: TProDosVolItem);
+      1: (dir: TProDosDirItem);
+      2: (FileItem: TProDosFileItem);
+  end;
+
+
+  PDirBlock = ^TDirBlock;
+
+  TDirBlock = packed record
+    prvBlk: uint16;
+    nxtBlk: uint16;
+    items: array[0..12] of TProDosMultiItem;
+    filler: uint8;
+  end;
+
+
 const
   af_Delete = 128;
   af_Rename = 64;
@@ -152,10 +173,40 @@ function Knd2Ext(Kind: uint8): string;
 
 function MsDosName(Itm: PProDosFileItem): string;
 
+function ProdosFileSizeOf(Itm: PProDosFileItem): longint;
+function FormatProdosDate(const ADate: TProDosDate): string;
+
 implementation
 
 uses
   SysUtils;
+
+function ProdosFileSizeOf(Itm: PProDosFileItem): longint;
+begin
+  Result := (longint(Itm^.Size[2]) * 256 + Itm^.Size[1]) * 256 + Itm^.Size[0];
+end;
+
+
+function FormatProdosDate(const ADate: TProDosDate): string;
+var
+  yy, mo, dd, hh, mm: word;
+begin
+  if ADate[0] = 0 then begin
+    Result := '';
+    exit;
+  end;
+  dd := ADate[0] and $1F;
+  mo := (ADate[0] shr 5) and $0F;
+  yy := 1900 + (ADate[0] shr 9);
+  if ADate[1] = 0 then begin
+    Result := Format('%.4d-%.2d-%.2d', [yy, mo, dd]);
+  end
+  else begin
+    hh := ADate[1] shr 8;
+    mm := ADate[1] and $FF;
+    Result := Format('%.4d-%.2d-%.2d %.2d:%.2d', [yy, mo, dd, hh, mm]);
+  end;
+end;
 
 function GetName(Itm: PProDosItem): string;
 var

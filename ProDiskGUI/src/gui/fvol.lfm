@@ -1,0 +1,86 @@
+object fmVol: TfmVol
+  Left = 0
+  Height = 360
+  Top = 0
+  Width = 640
+  Caption = 'Volume'
+  ClientHeight = 360
+  ClientWidth = 640
+  FormStyle = fsMDIChild
+  Position = poDefaultPosOnly
+  LCLVersion = '4.8.0.0'
+  OnClose = FormClose
+  OnDestroy = FormDestroy
+  object pnlNav: TPanel
+    Left = 0
+    Height = 30
+    Top = 0
+    Width = 640
+    Align = alTop
+    BevelOuter = bvNone
+    ClientHeight = 30
+    ClientWidth = 640
+    TabOrder = 2
+    object btnUp: TButton
+      Left = 4
+      Height = 25
+      Top = 3
+      Width = 80
+      Caption = 'Up'
+      TabOrder = 0
+      OnClick = btnUpClick
+    end
+  end
+  object lvDir: TListView
+    Left = 0
+    Height = 309
+    Top = 30
+    Width = 640
+    Align = alClient
+    Columns = <    
+      item
+        Caption = 'Name'
+        Width = 200
+      end    
+      item
+        Caption = 'Type'
+        Width = 60
+      end    
+      item
+        Alignment = taRightJustify
+        Caption = 'Size'
+        Width = 90
+      end    
+      item
+        Alignment = taRightJustify
+        Caption = 'Blocks'
+        Width = 60
+      end    
+      item
+        Caption = 'Modified'
+        Width = 215
+      end>
+    ReadOnly = True
+    RowSelect = True
+    TabOrder = 0
+    ViewStyle = vsReport
+    OnDblClick = lvDirDblClick
+    OnKeyDown = lvDirKeyDown
+  end
+  object sbStatus: TStatusBar
+    Left = 0
+    Height = 21
+    Top = 339
+    Width = 640
+    Panels = <    
+      item
+        Width = 320
+      end    
+      item
+        Width = 120
+      end    
+      item
+        Width = 120
+      end>
+  end
+end
