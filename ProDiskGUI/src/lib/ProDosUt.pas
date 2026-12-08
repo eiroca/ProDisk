@@ -60,8 +60,7 @@ function PrintHex4(wr: word): string;
 var
   tmp: string;
 begin
-  tmp := HexStr[(wr shr 12) and $F] + HexStr[(wr shr 8) and $F] + HexStr[(wr shr 4) and
-    $F] + HexStr[(wr) and $F];
+  tmp := HexStr[(wr shr 12) and $F] + HexStr[(wr shr 8) and $F] + HexStr[(wr shr 4) and $F] + HexStr[(wr) and $F];
   PrintHex4 := tmp;
 end;
 

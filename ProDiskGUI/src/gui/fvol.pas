@@ -207,7 +207,7 @@ var
   Buf: TBlock;
   Dir: PDirBlock;
   Kind: byte;
-  ParentBlk: uint16;
+  ParentPos, ParentBlk: uint16;
   Entry: PProDosDirItem;
 begin
   if FVolume = nil then begin
@@ -215,18 +215,16 @@ begin
   end;
   Dir := @Buf;
   FVolume.ReadBlock(ADirBlk, Buf);
-  Kind := Dir^.items[0].dir.KndLen shr 4;
+  Entry := PProDosDirItem(@(Dir^.items[1]));
+  Kind := Entry^.KndLen shr 4;
   if Kind <> $E then begin
     exit;
   end;
-  Entry := PProDosDirItem(@(Dir^.items[0]));
   ParentBlk := Entry^.PrntBlk;
+  ParentPos := Entry^.PrntPos;
   FVolume.ReadBlock(ParentBlk, Buf);
-  while (Dir^.prvBlk <> 0) do begin
-    ParentBlk := Dir^.prvBlk;
-    FVolume.ReadBlock(ParentBlk, Buf);
-  end;
-  if (ParentBlk = 0) or (ParentBlk = FDirBlk) then begin
+  ParentBlk := PProDosFileItem(@(Dir^.items[ParentPos]))^.NumBlk;
+  if (ParentBlk = 0) or (ParentBlk = ADirBlk) then begin
     exit;
   end;
   LoadDir(ParentBlk);

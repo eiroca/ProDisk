@@ -34,6 +34,8 @@ type
 
 type
 
+  TBlock = array[0..BlockSize - 1] of uint8;
+
   TProDosVolume = class;
   TProDosVolumeInfo = class;
 

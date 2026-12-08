@@ -5,7 +5,7 @@ unit FMain;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus, StdCtrls,
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus,
   FAboutGPL, FVol, ProDos, ProDosFS;
 
 type

@@ -118,7 +118,7 @@ type
   TDirBlock = packed record
     prvBlk: uint16;
     nxtBlk: uint16;
-    items: array[0..12] of TProDosMultiItem;
+    items: array[1..13] of TProDosMultiItem;
     filler: uint8;
   end;
 
