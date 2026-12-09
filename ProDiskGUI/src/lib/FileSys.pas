@@ -40,7 +40,6 @@ type
 type
   TSeekMode = (smBegin, smCurrent, smEnd);
 
-
   TFSFile = class;
   TFSDirectory = class;
   TFSVolume = class;
@@ -97,14 +96,14 @@ type
 
   TFSVolume = class
   private
-    FFileName: string;
+    FFilePath: string;
     FActive: boolean;
   protected
     procedure SetActive(NewActive: boolean);
     procedure SetFileName(const vl: string);
   public
     property Active: boolean read FActive write SetActive;
-    property FileName: string read FFileName write SetFileName;
+    property FilePath: string read FFilePath write SetFileName;
   public
     (* disk functions *)
     procedure Open; virtual; abstract;
@@ -176,7 +175,7 @@ end;
 procedure TFSVolume.SetFileName(const vl: string);
 begin
   CheckActive(False);
-  FFileName := vl;
+  FFilePath := vl;
 end;
 
 function TFSVolume.GetRoot: TFSDirectory;

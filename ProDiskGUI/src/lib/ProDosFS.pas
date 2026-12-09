@@ -34,10 +34,9 @@ type
 
 type
 
-  TBlock = array[0..BlockSize - 1] of uint8;
-
   TProDosVolume = class;
   TProDosVolumeInfo = class;
+  TProDosDirectory = class;
 
   TVBM = class
   private
@@ -46,7 +45,7 @@ type
     Size: integer;
     TotalBlk: integer;
     FreeBlk: integer;
-    LastBlk: integer;
+    FirstFreeBlk: integer;
     Map: array[0..8191] of uint8;
     Changed: boolean;
   public
@@ -54,39 +53,16 @@ type
     property TotalBlocks: integer read TotalBlk;
     property FreeBlocks: integer read FreeBlk;
   protected
-    function SeekBitBlock2(Blk: uint16; var Pos: uint16; var Msk: uint8): boolean;
+    function SeekBitBlock(Blk: uint16; var Pos: uint16; var Msk: uint8): boolean;
   public
     (* Volume BitMap functions *)
-    constructor Create(aVolume: TProDosVolume);
+    constructor Create(aVolume: TProDosVolume; loadIt: boolean);
     procedure Init;
-    procedure Read;
-    procedure Write;
+    procedure Load;
+    procedure Save;
     function IsFreeBlock(Blk: uint16): boolean;
     procedure MarkBlock(Blk: uint16; Free: boolean);
     function GetFreeBlock: uint16;
-  end;
-
-  TProDosVolume = class(TFSVolume)
-  private
-    FFile: file;
-    FRootBlock: uint16;
-    FVBM: TVBM;
-    FInfo: TProDosVolumeInfo;
-  protected
-    procedure SetRootBlock(aBlock: uint16);
-  public
-    property RootBlock: uint16 read FRootBlock write SetRootBlock;
-    property VBM: TVBM read FVBM;
-    property Header: TProDosVolumeInfo read FInfo;
-  public
-    (* disk functions *)
-    constructor Create;
-    procedure Init(NumBlk: integer);
-    procedure ReadBlock(BlkNum: uint16; var Block: TBlock);
-    procedure WriteBlock(BlkNum: uint16; var Block: TBlock);
-    procedure Open; override;
-    function GetRoot: TFSDirectory; override;
-    procedure Close; override;
   end;
 
   TProDosVolumeInfo = class(TFSEntry)
@@ -97,11 +73,38 @@ type
   protected
     function GetName: string; override;
   public
-    constructor Create(aVolume: TProDosVolume);
+    constructor Create(aVolume: TProDosVolume; loadIt: boolean);
     procedure Rename(const NewName: string); override;
     procedure Delete; override;
     procedure Load;
     procedure Save;
+  end;
+
+  TProDosVolume = class(TFSVolume)
+  private
+    FFile: file;
+    FRootDirBlock: integer;
+    FRootDirSize: integer;
+    FVBM: TVBM;
+    FInfo: TProDosVolumeInfo;
+  protected
+    procedure SetRootDirBlock(aBlock: integer);
+    procedure SetRootDirSize(aSize: integer);
+  public
+    property RootDirBlock: integer read FRootDirBlock write SetRootDirBlock;
+    property RootDirSize: integer read FRootDirSize write SetRootDirSize;
+    property VBM: TVBM read FVBM;
+    property Header: TProDosVolumeInfo read FInfo;
+  public
+    (* disk functions *)
+    constructor Create;
+    procedure Init(NumBlk: integer);
+    procedure ReadBlock(BlkNum: uint16; var Block: TBlock);
+    procedure WriteBlock(BlkNum: uint16; var Block: TBlock);
+    procedure Open; override;
+    function GetRoot: TFSDirectory; override;
+    function GetProDosRoot: TProDosDirectory;
+    procedure Close; override;
   end;
 
   TProDosSearchRec = class
@@ -115,13 +118,13 @@ type
   TProDosDirectory = class(TFSDirectory)
   protected
     FDirInfo: TProDosDirItem;
-    FDirBlk: uint16;
+    FDirBlk: integer;
   public
     property Info: TProDosDirItem read FDirInfo;
-    property DirBlk: uint16 read FDirBlk;
+    property DirBlk: integer read FDirBlk;
   protected
     function GetName: string; override;
-    function ParentKeyBlock: uint16;
+    function ParentKeyBlock: integer;
     procedure ChangeNumItem(Delta: integer);
     function FindFreeSlot(var Blk: uint16; var Pos: uint16): boolean;
     procedure InsertEntry(Blk: uint16; Pos: uint16; const Item: TProDosFileItem);
@@ -179,13 +182,15 @@ implementation
 const
   BitMask: array[0..7] of uint8 = (128, 64, 32, 16, 8, 4, 2, 1);
 
-constructor TVBM.Create(aVolume: TProDosVolume);
+constructor TVBM.Create(aVolume: TProDosVolume; loadIt: boolean);
 begin
   Volume := aVolume;
   VBMBlk := Volume.Header.Info.VBMBlk;
   TotalBlk := Volume.Header.Info.TotalBlk;
   Size := (TotalBlk + (BlockSize * 8) - 1) div (BlockSize * 8);
-  Read;
+  if (loadIt) then begin
+    Load;
+  end;
 end;
 
 procedure TVBM.Init;
@@ -193,15 +198,15 @@ var
   i: integer;
 begin
   FillChar(Map, SizeOf(Map), 0);
-  LastBlk := VBMBlk + Size;
-  FreeBlk := TotalBlk - LastBlk;
-  for i := LastBlk to TotalBlk - 1 do begin
+  FirstFreeBlk := VBMBlk + Size;
+  FreeBlk := TotalBlk - FirstFreeBlk;
+  for i := FirstFreeBlk to TotalBlk - 1 do begin
     Map[i shr 3] := Map[i shr 3] or BitMask[i and $07];
   end;
   Changed := True;
 end;
 
-procedure TVBM.Read;
+procedure TVBM.Load;
 var
   Block: TBlock;
   i, j: integer;
@@ -210,7 +215,7 @@ var
 begin
   FillChar(Map, SizeOf(Map), 0);
   FreeBlk := 0;
-  LastBlk := 0;
+  FirstFreeBlk := 0;
   Changed := False;
   for i := VBMBlk to VBMBlk + Size - 1 do begin
     Volume.ReadBlock(i, Block);
@@ -221,8 +226,8 @@ begin
   for i := 0 to TotalBlk - 1 do begin
     if (Map[Blk] and BitMask[Pos]) <> 0 then begin
       Inc(FreeBlk);
-      if (LastBlk = 0) then begin
-        LastBlk := i;
+      if (FirstFreeBlk = 0) then begin
+        FirstFreeBlk := i;
       end;
     end;
     Inc(Pos);
@@ -233,7 +238,7 @@ begin
   end;
 end;
 
-procedure TVBM.Write;
+procedure TVBM.Save;
 var
   i: integer;
   Block: TBlock;
@@ -260,8 +265,8 @@ begin
     if not isFree then begin
       Changed := True;
       Map[Pos] := Map[Pos] or Msk;
-      if Blk < LastBlk then begin
-        LastBlk := Blk;
+      if Blk < FirstFreeBlk then begin
+        FirstFreeBlk := Blk;
       end;
       Inc(FreeBlk);
     end
@@ -291,7 +296,7 @@ begin
   Result := (Map[Pos] and Msk) <> 0;
 end;
 
-function TVBM.SeekBitBlock2(Blk: uint16; var Pos: uint16; var Msk: uint8): boolean;
+function TVBM.SeekBitBlock(Blk: uint16; var Pos: uint16; var Msk: uint8): boolean;
 begin
   Pos := Blk shr 3;
   Msk := BitMask[Blk and $07];
@@ -305,9 +310,9 @@ begin
   if TotalBlk = 0 then begin
     raise EFSNoFreeBlk.Create('');
   end;
-  for i := LastBlk to TotalBlk - 1 do begin
+  for i := FirstFreeBlk to TotalBlk - 1 do begin
     if IsFreeBlock(i) then begin
-      LastBlk := i;
+      FirstFreeBlk := i;
       GetFreeBlock := i;
       exit;
     end;
@@ -317,7 +322,7 @@ end;
 
 constructor TProDosVolume.Create;
 begin
-  FRootBlock := ProDos.RootBlock;
+  FRootDirBlock := ProDos.RootDirBlock;
   FVBM := nil;
   FInfo := nil;
 end;
@@ -330,7 +335,7 @@ var
   Nam: string;
 begin
   CheckActive(False);
-  if FileName = '' then begin
+  if FilePath = '' then begin
     raise EFSVolError.Create('Volume file name not set');
   end;
   VBMSize := (NumBlk + (BlockSize * 8) - 1) div (BlockSize * 8);
@@ -348,8 +353,8 @@ begin
     end;
     CloseFile(FFile);
   end;
-  FRootBlock := ProDos.RootBlock;
-  Assign(FFile, FileName);
+  FRootDirBlock := ProDos.RootDirBlock;
+  Assign(FFile, FilePath);
   Rewrite(FFile, 1);
   (* zero the whole volume *)
   FillChar(Buf, SizeOf(Buf), 0);
@@ -357,7 +362,7 @@ begin
     WriteBlock(i, Buf);
   end;
   (* build the volume directory header *)
-  FInfo := TProDosVolumeInfo.Create(Self);
+  FInfo := TProDosVolumeInfo.Create(Self, False);
   Nam := 'NEWDISK';
   with FInfo.FVolInfo do begin
     KndLen := $F0 or Length(Nam);
@@ -373,9 +378,9 @@ begin
     TotalBlk := NumBlk;
   end;
   (* write the directory: key block plus the reserved blocks before the VBM *)
-  for i := RootBlock to VBMBlock - 1 do begin
+  for i := RootDirBlock to VBMBlock - 1 do begin
     FillChar(Buf, SizeOf(Buf), 0);
-    if i > RootBlock then begin
+    if i > RootDirBlock then begin
       Dir.prvBlk := i - 1;
     end
     else begin
@@ -387,40 +392,51 @@ begin
     else begin
       Dir.nxtBlk := 0;
     end;
-    if i = RootBlock then begin
-      Dir.items[1].volume := FInfo.FVolInfo;
+    if i = RootDirBlock then begin
+      Dir.items[1].asVolume := FInfo.FVolInfo;
     end;
     WriteBlock(i, Buf);
   end;
   (* initialize and save the volume bitmap *)
-  FVBM := TVBM.Create(Self);
+  FVBM := TVBM.Create(Self, False);
   FVBM.Init;
-  FVBM.Write;
+  FVBM.Save;
 end;
 
-procedure TProDosVolume.SetRootBlock(ABlock: uint16);
+procedure TProDosVolume.SetRootDirBlock(ABlock: integer);
 begin
   CheckActive(False);
-  FRootBlock := ABlock;
+  FRootDirBlock := ABlock;
+end;
+
+procedure TProDosVolume.SetRootDirSize(ASize: integer);
+begin
+  CheckActive(False);
+  FRootDirSize := ASize;
 end;
 
 procedure TProDosVolume.Open;
 begin
-  Assign(FFile, FileName);
-  if FileExists(FileName) then begin
+  CheckActive(False);
+  Assign(FFile, FilePath);
+  if FileExists(FilePath) then begin
     Reset(FFile, 1);
   end
   else begin
-    Rewrite(FFile, 1);
+    raise EFSIOError.Create('File path is invalid');
   end;
-  FInfo := TProDosVolumeInfo.Create(Self);
-  FInfo.Load;
-  FVBM := TVBM.Create(Self);
+  FInfo := TProDosVolumeInfo.Create(Self, True);
+  FVBM := TVBM.Create(Self, True);
 end;
 
 function TProDosVolume.GetRoot: TFSDirectory;
 begin
-  Result := TProDosDirectory.Create(Self, RootBlock);
+  Result := TProDosDirectory.Create(Self, RootDirBlock);
+end;
+
+function TProDosVolume.GetProDosRoot: TProDosDirectory;
+begin
+  Result := TProDosDirectory.Create(Self, RootDirBlock);
 end;
 
 procedure TProDosVolume.ReadBlock(BlkNum: uint16; var Block: TBlock);
@@ -448,7 +464,7 @@ end;
 procedure TProDosVolume.Close;
 begin
   if FVBM <> nil then begin
-    FVBM.Write;
+    FVBM.Save;
     FVBM.Free;
     FVBM := nil;
   end;
@@ -459,10 +475,13 @@ begin
   CloseFile(FFile);
 end;
 
-constructor TProDosVolumeInfo.Create(aVolume: TProDosVolume);
+constructor TProDosVolumeInfo.Create(aVolume: TProDosVolume; loadIt: boolean);
 begin
   FVolume := aVolume;
   FillChar(FVolInfo, SizeOf(FVolInfo), 0);
+  if loadIt then begin
+    Load;
+  end;
 end;
 
 function TProDosVolumeInfo.GetName: string;
@@ -486,8 +505,8 @@ var
   Block: TBlock;
 begin
   with TProDosVolume(Volume) do begin
-    ReadBlock(RootBlock, Block);
-    Move(Block[4], FVolInfo, Sizeof(FVolInfo));
+    ReadBlock(RootDirBlock, Block);
+    Move(Block.raw[4], FVolInfo, Sizeof(FVolInfo));
   end;
 end;
 
@@ -496,9 +515,9 @@ var
   Block: TBlock;
 begin
   with TProDosVolume(Volume) do begin
-    ReadBlock(RootBlock, Block);
-    Move(FVolInfo, Block[4], Sizeof(FVolInfo));
-    WriteBlock(RootBlock, Block);
+    ReadBlock(RootDirBlock, Block);
+    Move(FVolInfo, Block.raw[4], Sizeof(FVolInfo));
+    WriteBlock(RootDirBlock, Block);
   end;
 end;
 
@@ -509,7 +528,7 @@ begin
   inherited Create(AVolume);
   FDirBlk := ABlock;
   AVolume.ReadBlock(DirBlk, Buf);
-  Move(Buf[4], FDirInfo, SizeOf(FDirInfo));
+  Move(Buf.raw[4], FDirInfo, SizeOf(FDirInfo));
 end;
 
 function TProDosDirectory.GetName: string;
@@ -537,7 +556,7 @@ begin
     Parent.Free;
   end;
   TProDosVolume(Volume).ReadBlock(DirBlk, Buf);
-  Move(Buf[4], FDirInfo, SizeOf(FDirInfo));
+  Move(Buf.raw[4], FDirInfo, SizeOf(FDirInfo));
 end;
 
 procedure TProDosDirectory.Delete;
@@ -599,7 +618,7 @@ begin
       R.Pos := 4;
       TProDosVolume(Volume).ReadBlock(R.Blk, R.Buf);
     end;
-    Itm := PProDosItem(@R.Buf[R.Pos]);
+    Itm := PProDosItem(@R.Buf.raw[R.Pos]);
     Kind := (Itm^.KndLen and $F0) shr 4;
     if (Kind <> 0) and (Kind <> $E) and (Kind <> $F) then begin
       Dec(R.Rest);
@@ -626,7 +645,7 @@ begin
   end;
 end;
 
-function TProDosDirectory.ParentKeyBlock: uint16;
+function TProDosDirectory.ParentKeyBlock: integer;
 var
   Buf: TBlock;
   Blk: uint16;
@@ -639,7 +658,7 @@ begin
   while Blk <> 0 do begin
     Result := Blk;
     TProDosVolume(Volume).ReadBlock(Blk, Buf);
-    Blk := PProDosChain(@Buf)^.PrvBlk;
+    Blk := Buf.asDir.PrvBlk;
   end;
 end;
 
@@ -650,7 +669,7 @@ var
 begin
   with TProDosVolume(Volume) do begin
     ReadBlock(DirBlk, Buf);
-    Hdr := PProDosDirItem(@Buf[4]);
+    Hdr := PProDosDirItem(@Buf.raw[4]);
     if Delta < 0 then begin
       Dec(Hdr^.NumItem, -Delta);
     end
@@ -702,7 +721,7 @@ begin
         Vol.ReadBlock(Blk, Buf);
       end;
     end;
-    if (PProDosItem(@Buf[Pos])^.KndLen and $F0) = 0 then begin
+    if (PProDosItem(@Buf.raw[Pos])^.KndLen and $F0) = 0 then begin
       Result := True;
       exit;
     end;
@@ -718,7 +737,7 @@ begin
   It := Item;
   It.NumBlk := DirBlk;
   TProDosVolume(Volume).ReadBlock(Blk, Buf);
-  PProDosFileItem(@Buf[Pos])^ := It;
+  PProDosFileItem(@Buf.raw[Pos])^ := It;
   TProDosVolume(Volume).WriteBlock(Blk, Buf);
   ChangeNumItem(1);
 end;
@@ -749,7 +768,7 @@ begin
       if Item.PosBlk <> 0 then begin
         Vol.ReadBlock(Item.PosBlk, Buf);
         for i := 0 to integer(Item.SizBlk) - 2 do begin
-          Ptr := Buf[i] + 256 * Buf[i + (BlockSize div 2)];
+          Ptr := Buf.raw[i] + 256 * Buf.raw[i + (BlockSize div 2)];
           FreeBlock(Ptr);
         end;
         FreeBlock(Item.PosBlk);
@@ -757,15 +776,15 @@ begin
     end;
     3: begin
       if Item.PosBlk <> 0 then begin
-        DataCount := (ProdosFileSizeOf(PProDosFileItem(@Item)) + BlockSize - 1) div BlockSize;
+        DataCount := (ProDosFileSizeOf(PProDosFileItem(@Item)) + BlockSize - 1) div BlockSize;
         IndexCount := (DataCount + 255) div 256;
         Vol.ReadBlock(Item.PosBlk, Buf);
         for j := 0 to IndexCount - 1 do begin
-          IndexBlk := Buf[j] + 256 * Buf[j + (BlockSize div 2)];
+          IndexBlk := Buf.raw[j] + 256 * Buf.raw[j + (BlockSize div 2)];
           if IndexBlk <> 0 then begin
             Vol.ReadBlock(IndexBlk, Ent);
             for i := 0 to 255 do begin
-              Ptr := Ent[i] + 256 * Ent[i + (BlockSize div 2)];
+              Ptr := Ent.raw[i] + 256 * Ent.raw[i + (BlockSize div 2)];
               FreeBlock(Ptr);
             end;
             FreeBlock(IndexBlk);
@@ -802,7 +821,7 @@ begin
   SubBlk := Vol.VBM.GetFreeBlock;
   Vol.VBM.MarkBlock(SubBlk, False);
   FillChar(Buf, SizeOf(Buf), 0);
-  with PProDosDirItem(@Buf[4])^ do begin
+  with PProDosDirItem(@Buf.raw[4])^ do begin
     KndLen := $E0 or Length(Nm);
     Move(Nm[1], SubName, Length(Nm));
     CreaDate := ConvertDate(Now);
@@ -833,7 +852,7 @@ begin
   Item.Access := af_Delete + af_Rename + af_Write + af_Read;
   Item.AuxBit := 0;
   InsertEntry(EBlk, EPos, Item);
-  Vol.VBM.Write;
+  Vol.VBM.Save;
 end;
 
 procedure TProDosDirectory.CdDir(const DirName: string);
@@ -851,7 +870,7 @@ begin
   Blk := PProDosFileItem(@Item)^.PosBlk;
   TProDosVolume(Volume).ReadBlock(Blk, Buf);
   FDirBlk := Blk;
-  Move(Buf[4], FDirInfo, SizeOf(FDirInfo));
+  Move(Buf.raw[4], FDirInfo, SizeOf(FDirInfo));
 end;
 
 function TProDosDirectory.NewFile(const FileName: string): TFSFile;
@@ -894,7 +913,7 @@ begin
   Item.Access := af_Delete + af_Rename + af_Write + af_Read;
   Item.AuxBit := 0;
   InsertEntry(EBlk, EPos, Item);
-  Vol.VBM.Write;
+  Vol.VBM.Save;
   Result := TProDosFile.Create(Self, Item);
 end;
 
@@ -918,7 +937,7 @@ begin
   end;
   FDirBlk := KeyBlk;
   TProDosVolume(Volume).ReadBlock(FDirBlk, Buf);
-  Move(Buf[4], FDirInfo, SizeOf(FDirInfo));
+  Move(Buf.raw[4], FDirInfo, SizeOf(FDirInfo));
 end;
 
 function TProDosDirectory.FindItemByName(Name: string; var Item: TProDosItem): boolean;
@@ -946,7 +965,7 @@ begin
         Pos := 4;
         ReadBlock(Lnk^.NxtBlk, Buf);
       end;
-      Itm := @Buf[Pos];
+      Itm := @Buf.raw[Pos];
       Kind := (Itm^.KndLen and $F0) shr 4;
       if (Kind <> 0) and (Kind <> $E) and (Kind <> $F) then begin
         Inc(i);
@@ -991,7 +1010,7 @@ begin
         Blk := Lnk^.NxtBlk;
         ReadBlock(Blk, Buf);
       end;
-      Itm := PProDosItem(@Buf[CurPos]);
+      Itm := PProDosItem(@Buf.raw[CurPos]);
       Kind := (Itm^.KndLen and $F0) shr 4;
       if (Kind <> 0) and (Kind <> $E) and (Kind <> $F) then begin
         Inc(i);
@@ -1041,7 +1060,7 @@ begin
       2: begin
         ReadBlock(PosBlk, Ent);
         for i := 0 to integer(SizBlk) - 2 do begin
-          ReadBlock(Ent[i] + 256 * Ent[i + (BlockSize div 2)], Dat);
+          ReadBlock(Ent.raw[i] + 256 * Ent.raw[i + (BlockSize div 2)], Dat);
           BlockWrite(Out, Dat, BlockSize, Err);
           if Err <> BlockSize then begin
             raise EFSIOError.Create('');
@@ -1056,9 +1075,9 @@ begin
           Ps := i mod 256;
           if Ps = 0 then begin
             Inc(j);
-            ReadBlock(Ent1[j] + 256 * Ent1[j + (BlockSize div 2)], Ent);
+            ReadBlock(Ent1.raw[j] + 256 * Ent1.raw[j + (BlockSize div 2)], Ent);
           end;
-          ReadBlock(Ent[Ps] + 256 * Ent[Ps + (BlockSize div 2)], Dat);
+          ReadBlock(Ent.raw[Ps] + 256 * Ent.raw[Ps + (BlockSize div 2)], Dat);
           BlockWrite(Out, Dat, BlockSize, Err);
           if Err <> BlockSize then begin
             raise EFSIOError.Create('');
@@ -1088,7 +1107,7 @@ begin
   Pos := 4;
   with TProDosVolume(Volume) do begin
     ReadBlock(DirBlk, Buf);
-    Move(Buf[4], FDirInfo, SizeOf(FDirInfo));
+    Move(Buf.raw[4], FDirInfo, SizeOf(FDirInfo));
     i := 0;
     while i < Info.NumItem do begin
       if Pos + Info.ItmLen > BlockSize then begin
@@ -1098,11 +1117,11 @@ begin
         Pos := 4;
         ReadBlock(Lnk[1], Buf);
       end;
-      Itm := @Buf[Pos];
+      Itm := @Buf.raw[Pos];
       Kind := (Itm^.KndLen and $F0) shr 4;
       case Kind of
         1..3: begin
-          Name := IncludeTrailingPathDelimiter(OutDir) + MsDosName(PProDosFileItem(Itm), OutDir);
+          Name := IncludeTrailingPathDelimiter(OutDir) + LocalName(PProDosFileItem(Itm), OutDir);
           ExportFile(Itm^, Name);
           Inc(i);
         end;
@@ -1237,7 +1256,7 @@ begin
       CreaDate := ConvertDate(Now);
       ModiDate := CreaDate;
       ReadBlock(DirBlk, Buf);
-      Inc(PProDosDirItem(@Buf[4])^.NumItem);
+      Inc(PProDosDirItem(@Buf.raw[4])^.NumItem);
       Inc(FDirInfo.NumItem);
       WriteBlock(DirBlk, Buf);
       Pos := 4;
@@ -1260,9 +1279,9 @@ begin
             ReadBlock(Blk, Buf);
           end;
         end;
-        if (PProDosFileItem(@Buf[Pos])^.KndLen and $F0) = 0 then begin
+        if (PProDosFileItem(@Buf.raw[Pos])^.KndLen and $F0) = 0 then begin
           NumBlk := DirBlk;
-          PProDosFileItem(@Buf[Pos])^ := Item;
+          PProDosFileItem(@Buf.raw[Pos])^ := Item;
           WriteBlock(Blk, Buf);
           break;
         end;
@@ -1279,11 +1298,11 @@ begin
           for i := 0 to integer(SizBlk) - 2 do begin
             Blk := VBM.GetFreeBlock;
             VBM.MarkBlock(Blk, False);
-            Ent[i] := Lo(Blk);
-            Ent[i + (BlockSize div 2)] := Hi(Blk);
+            Ent.raw[i] := Lo(Blk);
+            Ent.raw[i + (BlockSize div 2)] := Hi(Blk);
             BlockRead(Inp, Buf, BlockSize, Err);
             if Err <> BlockSize then begin
-              FillChar(Buf[Err], BlockSize - Err, 0);
+              FillChar(Buf.raw[Err], BlockSize - Err, 0);
             end;
             WriteBlock(Blk, Buf);
           end;
@@ -1302,17 +1321,17 @@ begin
               Inc(j);
               NewBlk := VBM.GetFreeBlock;
               VBM.MarkBlock(NewBlk, False);
-              Ent1[j] := Lo(NewBlk);
-              Ent1[j + (BlockSize div 2)] := Hi(NewBlk);
+              Ent1.raw[j] := Lo(NewBlk);
+              Ent1.raw[j + (BlockSize div 2)] := Hi(NewBlk);
               FillChar(Ent, SizeOf(Ent), 0);
             end;
             Blk := VBM.GetFreeBlock;
             VBM.MarkBlock(Blk, False);
-            Ent[Pos] := Lo(Blk);
-            Ent[Pos + (BlockSize div 2)] := Hi(Blk);
+            Ent.raw[Pos] := Lo(Blk);
+            Ent.raw[Pos + (BlockSize div 2)] := Hi(Blk);
             BlockRead(Inp, Buf, BlockSize, Err);
             if Err <> BlockSize then begin
-              FillChar(Buf[Err], BlockSize - Err, 0);
+              FillChar(Buf.raw[Err], BlockSize - Err, 0);
             end;
             WriteBlock(Blk, Buf);
           end;
@@ -1325,7 +1344,7 @@ begin
       end;
     end;
     System.Close(Inp);
-    VBM.Write;
+    VBM.Save;
   end;
 end;
 
@@ -1341,7 +1360,7 @@ begin
   end;
   if FileExists(Path) and not DirectoryExists(Path) then begin
     ImportFile(Path);
-    TProDosVolume(Volume).VBM.Write;
+    TProDosVolume(Volume).VBM.Save;
     exit;
   end;
   if DirectoryExists(Path) then begin
@@ -1360,7 +1379,7 @@ begin
     end;
   finally
     SysUtils.FindClose(DirInfo);
-    TProDosVolume(Volume).VBM.Write;
+    TProDosVolume(Volume).VBM.Save;
   end;
 end;
 
@@ -1406,8 +1425,8 @@ begin
       for i := 0 to DataBlocks - 1 do begin
         IndexBlk := Vol.VBM.GetFreeBlock;
         Vol.VBM.MarkBlock(IndexBlk, False);
-        Ent[i] := Lo(IndexBlk);
-        Ent[i + (BlockSize div 2)] := Hi(IndexBlk);
+        Ent.raw[i] := Lo(IndexBlk);
+        Ent.raw[i + (BlockSize div 2)] := Hi(IndexBlk);
         FillChar(Buf, SizeOf(Buf), 0);
         Data.Read(Buf, BlockSize);
         Vol.WriteBlock(IndexBlk, Buf);
@@ -1428,16 +1447,16 @@ begin
           end;
           IndexBlk := Vol.VBM.GetFreeBlock;
           Vol.VBM.MarkBlock(IndexBlk, False);
-          Ent[i] := Lo(IndexBlk);
-          Ent[i + (BlockSize div 2)] := Hi(IndexBlk);
+          Ent.raw[i] := Lo(IndexBlk);
+          Ent.raw[i + (BlockSize div 2)] := Hi(IndexBlk);
           FillChar(Buf, SizeOf(Buf), 0);
           Data.Read(Buf, BlockSize);
           Vol.WriteBlock(IndexBlk, Buf);
         end;
         IndexBlk := Vol.VBM.GetFreeBlock;
         Vol.VBM.MarkBlock(IndexBlk, False);
-        Ent1[j] := Lo(IndexBlk);
-        Ent1[j + (BlockSize div 2)] := Hi(IndexBlk);
+        Ent1.raw[j] := Lo(IndexBlk);
+        Ent1.raw[j + (BlockSize div 2)] := Hi(IndexBlk);
         Vol.WriteBlock(IndexBlk, Ent);
       end;
       Vol.WriteBlock(DataBlk, Ent1);
@@ -1452,9 +1471,9 @@ begin
   Item.ModiDate := ConvertDate(Now);
   Item.NumBlk := DirBlk;
   Vol.ReadBlock(Blk, Buf);
-  PProDosFileItem(@Buf[Pos])^ := Item;
+  PProDosFileItem(@Buf.raw[Pos])^ := Item;
   Vol.WriteBlock(Blk, Buf);
-  Vol.VBM.Write;
+  Vol.VBM.Save;
 end;
 
 procedure TProDosDirectory.RenameItem(const OldName, NewName: string);
@@ -1485,9 +1504,9 @@ begin
   end;
   with TProDosVolume(Volume) do begin
     ReadBlock(Blk, Buf);
-    ProDos.SetName(PProDosItem(@Buf[Pos]), NewNm);
+    ProDos.SetName(PProDosItem(@Buf.raw[Pos]), NewNm);
     if Kind = $D then begin
-      SubBlk := PProDosFileItem(@Buf[Pos])^.PosBlk;
+      SubBlk := PProDosFileItem(@Buf.raw[Pos])^.PosBlk;
     end
     else begin
       SubBlk := 0;
@@ -1495,7 +1514,7 @@ begin
     WriteBlock(Blk, Buf);
     if SubBlk <> 0 then begin
       ReadBlock(SubBlk, SubBuf);
-      ProDos.SetName(PProDosItem(@SubBuf[4]), NewNm);
+      ProDos.SetName(PProDosItem(@SubBuf.raw[4]), NewNm);
       WriteBlock(SubBlk, SubBuf);
     end;
   end;
@@ -1523,7 +1542,7 @@ begin
         raise EFSDirError.Create('Invalid subdirectory');
       end;
       ReadBlock(CurBlk, SubBuf);
-      if PProDosDirItem(@SubBuf[4])^.NumItem <> 0 then begin
+      if PProDosDirItem(@SubBuf.raw[4])^.NumItem <> 0 then begin
         raise EFSDirError.Create('Directory not empty: ' + Name);
       end;
       while CurBlk <> 0 do begin
@@ -1539,10 +1558,10 @@ begin
       FreeFileBlocks(PProDosFileItem(@Item)^);
     end;
     ReadBlock(Blk, Buf);
-    PProDosItem(@Buf[Pos])^.KndLen := 0;
+    PProDosItem(@Buf.raw[Pos])^.KndLen := 0;
     WriteBlock(Blk, Buf);
     ChangeNumItem(-1);
-    VBM.Write;
+    VBM.Save;
   end;
 end;
 
@@ -1568,7 +1587,7 @@ begin
     Result := FData.Size;
   end
   else begin
-    Result := ProdosFileSizeOf(@FFileInfo);
+    Result := ProDosFileSizeOf(@FFileInfo);
   end;
 end;
 
@@ -1581,7 +1600,7 @@ var
 begin
   FData.Size := 0;
   FData.Position := 0;
-  Siz := ProdosFileSizeOf(@FFileInfo);
+  Siz := ProDosFileSizeOf(@FFileInfo);
   Fk := (FFileInfo.KndLen and $F0) shr 4;
   case Fk of
     1: begin
@@ -1601,7 +1620,7 @@ begin
           if Remaining <= 0 then begin
             break;
           end;
-          BlkPtr := Ent[i] + 256 * Ent[i + (BlockSize div 2)];
+          BlkPtr := Ent.raw[i] + 256 * Ent.raw[i + (BlockSize div 2)];
           if BlkPtr = 0 then begin
             FillChar(Dat, SizeOf(Dat), 0);
           end
@@ -1629,7 +1648,7 @@ begin
           end;
           if (i mod 256) = 0 then begin
             Inc(j);
-            BlkPtr := Ent1[j] + 256 * Ent1[j + (BlockSize div 2)];
+            BlkPtr := Ent1.raw[j] + 256 * Ent1.raw[j + (BlockSize div 2)];
             if BlkPtr = 0 then begin
               FillChar(Ent, SizeOf(Ent), 0);
             end
@@ -1637,7 +1656,7 @@ begin
               TProDosVolume(Volume).ReadBlock(BlkPtr, Ent);
             end;
           end;
-          BlkPtr := Ent[i mod 256] + 256 * Ent[(i mod 256) + (BlockSize div 2)];
+          BlkPtr := Ent.raw[i mod 256] + 256 * Ent.raw[(i mod 256) + (BlockSize div 2)];
           if BlkPtr = 0 then begin
             FillChar(Dat, SizeOf(Dat), 0);
           end

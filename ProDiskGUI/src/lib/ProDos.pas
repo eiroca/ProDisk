@@ -25,18 +25,17 @@ interface
 
 const
   BlockSize = 512;
-  RootBlock = 2;
+  RootDirBlock = 2;
+  RootDirSize = 4;
   VBMBlock = 6;
 
 type
-  PBlock = ^TBlock;
-  TBlock = array[0..BlockSize - 1] of uint8;
 
   PProDosDate = ^TProDosDate;
 
   TProDosDate = packed record
-    date: array[0..1] of uint8;
-    time: array[0..1] of uint8;
+    date: uint16;
+    time: uint16;
   end;
 
   PProDosChain = ^TProDosChain;
@@ -110,12 +109,13 @@ type
     UnUsed: packed array[0..22] of uint8;
   end;
 
+  PProDosMultiItem = ^TProDosMultiItem;
   TProDosMultiItem = packed record
     case integer of
       0: (info: TProDosItem);
-      1: (FileItem: TProDosFileItem);
-      $F: (volume: TProDosVolItem);
-      $E: (dir: TProDosDirItem);
+      1: (asFile: TProDosFileItem);
+      $F: (asVolume: TProDosVolItem);
+      $E: (asDir: TProDosDirItem);
   end;
 
   PDirBlock = ^TDirBlock;
@@ -127,6 +127,12 @@ type
     filler: uint8;
   end;
 
+  PBlock = ^TBlock;
+  TBlock = record
+    case integer of
+      0: (raw: array[0..BlockSize - 1] of uint8);
+      1: (asDir: TDirBlock);
+  end;
 
 const
   af_Delete = 128;
@@ -176,11 +182,11 @@ procedure SetName(Itm: PProDosItem; aName: string);
 function Ext2Knd(Ext: string): uint8;
 function Knd2Ext(Kind: uint8): string;
 
-function MsDosName(Itm: PProDosFileItem; const ADir: string = ''): string;
+function LocalName(Itm: PProDosFileItem; const ADir: string = ''): string;
 
 function ConvertDate(d: double): TProDosDate;
-function ProdosFileSizeOf(Itm: PProDosFileItem): longint;
-function FormatProdosDate(const ADate: TProDosDate): string;
+function ProDosFileSizeOf(Itm: PProDosFileItem): longint;
+function FormatProDosDate(const ADate: TProDosDate): string;
 
 function ValidName(const aName: string): boolean;
 
@@ -191,7 +197,7 @@ implementation
 uses
   SysUtils;
 
-function ProdosFileSizeOf(Itm: PProDosFileItem): longint;
+function ProDosFileSizeOf(Itm: PProDosFileItem): longint;
 begin
   Result := (longint(Itm^.Size[2]) * 256 + Itm^.Size[1]) * 256 + Itm^.Size[0];
 end;
@@ -214,19 +220,17 @@ begin
   Year := Year and $7F;
   date := Year shl 9 + Month shl 5 + Day;
   time := hh shl 8 + mm;
-  Result.date[0] := date and $FF;
-  Result.date[1] := date shr 8;
-  Result.time[0] := time and $FF;
-  Result.time[1] := time shr 8;
+  Result.date := date;
+  Result.time := time ;
 end;
 
-function FormatProdosDate(const ADate: TProDosDate): string;
+function FormatProDosDate(const ADate: TProDosDate): string;
 var
   date: word;
   time: word;
   yy, mo, dd, hh, mm: word;
 begin
-  date := ADate.date[0] + 256 * ADate.date[1];
+  date := ADate.date;
   if (date = 0) then begin
     Result := '';
     exit;
@@ -240,7 +244,7 @@ begin
   else begin
     yy := yy + 1900;
   end;
-  time := Adate.time[0] + 256 * Adate.time[1];
+  time := Adate.time;
   if time = 0 then begin
     Result := Format('%.4d-%.2d-%.2d', [yy, mo, dd]);
   end
@@ -303,9 +307,9 @@ begin
   Result := ProDosExt[Kind];
 end;
 
-function MsDosName(Itm: PProDosFileItem; const ADir: string): string;
+function LocalName(Itm: PProDosFileItem; const ADir: string): string;
 var
-  tmp, Base, Prefix: string;
+  tmp, ext, Base, Prefix: string;
   ps: integer;
   Len, Num: integer;
 begin
@@ -314,24 +318,14 @@ begin
     Len := KndLen and $0F;
     SetLength(Result, Len);
     Move(FileName, Result[1], Len);
-    for ps := 1 to Length(Result) do begin
-      if Result[ps] = '.' then begin
-        Delete(Result, ps, 1);
-      end;
-    end;
-    if Length(Result) > 8 then begin
-      SetLength(Result, 8);
-    end;
     Base := Result;
-    tmp := Base + '.' + Knd2Ext(Itm^.Kind);
+    ext := '.' + Knd2Ext(Itm^.Kind);
+    tmp := Base + ext;
     if FileExists(Prefix + tmp) then begin
-      if Length(Base) > 7 then begin
-        SetLength(Base, 7);
-      end;
       Num := 0;
       repeat
         Inc(Num);
-        tmp := Base + IntToStr(Num) + '.' + Knd2Ext(Kind);
+        tmp := Base + IntToStr(Num) + ext;
       until not FileExists(Prefix + tmp);
     end;
   end;
@@ -365,8 +359,8 @@ var
 begin
   Dir := @blk;
   for i := 1 to 13 do begin
-    with dir^.items[i].FileItem do begin
-      Writeln(FileName, ' ', KndLen, ' ', FormatProdosDate(CreaDate));
+    with dir^.items[i].asFile do begin
+      Writeln(FileName, ' ', KndLen, ' ', FormatProDosDate(CreaDate));
     end;
   end;
 end;

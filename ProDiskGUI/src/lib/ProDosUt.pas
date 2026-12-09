@@ -103,22 +103,28 @@ function PrintDate(ADate: TProDosDate): string;
 var
   date, time, yy, mo, dd, hh, mm: word;
 begin
-  date := ADate.date[0] + 256 * ADate.date[1];
-  time := Adate.time[0] + 256 * Adate.time[1];
+  date := ADate.date;
+  time := Adate.time;
   if (date = 0) then begin
     Result := '';
     exit;
   end;
   if (date = 0) and (time = 0) then begin
-    Write('<NO DATE>        ');
+    Write('<NO DATE>');
   end
   else begin
     dd := date and $1F;
     mo := (date shr 5) and $0F;
-    yy := 1900 + (date shr 9);
+    date := (date shr 9);
+    if (date < 40) then begin
+      yy := date + 2000;
+    end
+    else begin
+      yy := date + 1900;
+    end;
     hh := time shr 8;
     mm := time and $FF;
-    Write(Print2(dd), '-', Print2(mo), '-', 1900 + yy, ' ');
+    Write(Print2(dd), '-', Print2(mo), '-', yy, ' ');
     Write(Print2(hh), ':', Print2(mm), ' ');
   end;
   PrintDate := '';
@@ -316,7 +322,7 @@ begin
         Pos := 4;
         ReadBlock(Lnk^.NxtBlk, Buf);
       end;
-      Itm := @Buf[Pos];
+      Itm := @Buf.raw[Pos];
       case (PProDosItem(Itm)^.KndLen and $F0) shr 4 of
         $0F: begin
           PrintVolItem(Itm, Ext);

@@ -114,7 +114,7 @@ begin
     $D: begin
       Li.Caption := ItemName;
       Li.SubItems.Add('DIR');
-      Li.SubItems.Add(IntToStr(ProdosFileSizeOf(PProDosFileItem(Itm))));
+      Li.SubItems.Add(IntToStr(ProDosFileSizeOf(PProDosFileItem(Itm))));
       Li.SubItems.Add(IntToStr(PProDosFileItem(Itm)^.SizBlk));
       Li.SubItems.Add(FormatProdosDate(PProDosFileItem(Itm)^.ModiDate));
       Li.Data := Pointer(PtrUInt(PProDosFileItem(Itm)^.PosBlk));
@@ -123,7 +123,7 @@ begin
     1..3: begin
       Li.Caption := ItemName;
       Li.SubItems.Add(Knd2Ext(PProDosFileItem(Itm)^.Kind));
-      Li.SubItems.Add(IntToStr(ProdosFileSizeOf(PProDosFileItem(Itm))));
+      Li.SubItems.Add(IntToStr(ProDosFileSizeOf(PProDosFileItem(Itm))));
       Li.SubItems.Add(IntToStr(PProDosFileItem(Itm)^.SizBlk));
       Li.SubItems.Add(FormatProdosDate(PProDosFileItem(Itm)^.ModiDate));
       Result := True;
@@ -159,12 +159,12 @@ begin
       Blk := PProDosChain(@Buf)^.PrvBlk;
       FVolume.ReadBlock(Blk, Buf);
     end;
-    Kind := Buf[4] shr 4;
-    Result := '/' + ProDos.GetName(PProDosItem(@Buf[4])) + Result;
+    Kind := Buf.raw[4] shr 4;
+    Result := '/' + ProDos.GetName(PProDosItem(@Buf.raw[4])) + Result;
     if Kind <> $E then begin
       break;
     end;
-    Blk := PProDosDirItem(@Buf[4])^.PrntBlk;
+    Blk := PProDosDirItem(@Buf.raw[4])^.PrntBlk;
   end;
 end;
 
@@ -201,7 +201,7 @@ begin
           Pos := 4;
           FVolume.ReadBlock(Blk, Buf);
         end;
-        Itm := @Buf[Pos];
+        Itm := @Buf.raw[Pos];
         Kind := (Itm^.KndLen and $F0) shr 4;
         if (Kind = $E) or (Kind = $F) then begin
           AddEntry(Itm);
@@ -236,16 +236,16 @@ begin
     exit;
   end;
   FVolume.ReadBlock(ADirBlk, Buf);
-  Kind := Buf[4] shr 4;
+  Kind := Buf.asDir.items[1].asDir.KndLen shr 4;
   if Kind <> $E then begin
     exit;
   end;
-  Blk := PProDosDirItem(@Buf[4])^.PrntBlk;
+  Blk := Buf.asDir.items[1].asDir.PrntBlk;
   KeyBlk := 0;
   while Blk <> 0 do begin
     KeyBlk := Blk;
     FVolume.ReadBlock(Blk, Buf);
-    Blk := PProDosChain(@Buf)^.PrvBlk;
+    Blk := Buf.asDir.PrvBlk;
   end;
   if KeyBlk = 0 then begin
     exit;
@@ -304,8 +304,8 @@ end;
 procedure TfmVol.SetVolume(AVolume: TProDosVolume);
 begin
   FVolume := AVolume;
-  FDirBlk := FVolume.RootBlock;
-  Caption := FVolume.Header.Name + ' - ' + ExtractFileName(FVolume.FileName);
+  FDirBlk := FVolume.RootDirBlock;
+  Caption := FVolume.Header.Name + ' - ' + ExtractFileName(FVolume.FilePath);
   try
     LoadDir(FDirBlk);
   except
@@ -555,7 +555,7 @@ begin
       SaveDlg := TSaveDialog.Create(nil);
       try
         SaveDlg.Title := 'Export file';
-        SaveDlg.FileName := MsDosName(PProDosFileItem(@Itm));
+        SaveDlg.FileName := LocalName(PProDosFileItem(@Itm));
         SaveDlg.Options := SaveDlg.Options + [ofOverwritePrompt];
         if SaveDlg.Execute then begin
           Dir.ExportFile(Itm, SaveDlg.FileName);
@@ -692,9 +692,9 @@ var
 begin
   with FVolume.Header.Info do begin
     S := Format('Volume: /%s' + LineEnding + 'Created: %s' + LineEnding + 'Total blocks: %d' +
-      LineEnding + 'Free blocks: %d' + LineEnding + 'Used blocks: %d' + LineEnding +
-      'Bitmap block: %d' + LineEnding + 'Directory items: %d', [FVolume.Header.Name,
-      FormatProdosDate(CreaDate), TotalBlk, FVolume.VBM.FreeBlocks, TotalBlk - FVolume.VBM.FreeBlocks, VBMBlk, NumItem]);
+      LineEnding + 'Free blocks: %d' + LineEnding + 'Used blocks: %d' + LineEnding + 'Bitmap block: %d' +
+      LineEnding + 'Directory items: %d', [FVolume.Header.Name, FormatProdosDate(CreaDate), TotalBlk,
+      FVolume.VBM.FreeBlocks, TotalBlk - FVolume.VBM.FreeBlocks, VBMBlk, NumItem]);
   end;
   MessageDlg('Volume information', S, mtInformation, [mbOK], 0);
 end;
@@ -724,18 +724,17 @@ begin
       with PProDosFileItem(@Itm)^ do begin
         S := Format('Name: %s' + LineEnding + 'Type: %s' + LineEnding +
           'Size: %d bytes' + LineEnding + 'Blocks: %d' + LineEnding + 'Created: %s' +
-          LineEnding + 'Modified: %s' + LineEnding + 'Access: $%.2x' + LineEnding +
-          'Auxiliary: $%.4x', [ProDos.GetName(@Itm), Knd2Ext(PProDosFileItem(@Itm)^.Kind),
-          ProdosFileSizeOf(@Itm), SizBlk, FormatProdosDate(CreaDate), FormatProdosDate(ModiDate),
-          Access, AuxBit]);
+          LineEnding + 'Modified: %s' + LineEnding + 'Access: $%.2x' + LineEnding + 'Auxiliary: $%.4x',
+          [ProDos.GetName(@Itm), Knd2Ext(PProDosFileItem(@Itm)^.Kind), ProDosFileSizeOf(@Itm),
+          SizBlk, FormatProdosDate(CreaDate), FormatProdosDate(ModiDate), Access, AuxBit]);
       end;
     end
     else if Kind = $D then begin
       FVolume.ReadBlock(PProDosFileItem(@Itm)^.PosBlk, SubBuf);
-      SubInfo := PProDosDirItem(@SubBuf[4])^;
-      S := Format('Name: %s' + LineEnding + 'Type: Directory' + LineEnding +
-        'Entries: %d' + LineEnding + 'Created: %s' + LineEnding + 'Access: $%.2x',
-        [ProDos.GetName(@Itm), SubInfo.NumItem, FormatProdosDate(SubInfo.CreaDate), SubInfo.Access]);
+      SubInfo := PProDosDirItem(@SubBuf.raw[4])^;
+      S := Format('Name: %s' + LineEnding + 'Type: Directory' + LineEnding + 'Entries: %d' +
+        LineEnding + 'Created: %s' + LineEnding + 'Access: $%.2x', [ProDos.GetName(@Itm), SubInfo.NumItem,
+        FormatProdosDate(SubInfo.CreaDate), SubInfo.Access]);
     end
     else begin
       S := Format('Name: %s' + LineEnding + 'Kind: $%.2x', [ProDos.GetName(@Itm), Kind]);
