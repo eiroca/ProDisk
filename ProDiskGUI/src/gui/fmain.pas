@@ -16,6 +16,7 @@ type
     Exit1: TMenuItem;
     File1: TMenuItem;
     miAbout: TMenuItem;
+    miNew: TMenuItem;
     miOpen: TMenuItem;
     mMain: TMainMenu;
     N1: TMenuItem;
@@ -24,8 +25,11 @@ type
     procedure Exit1Click(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure miAboutClick(Sender: TObject);
+    procedure miNewClick(Sender: TObject);
     procedure miOpenClick(Sender: TObject);
   private
+    procedure ShowVolume(AVol: TProDosVolume);
+  public
 
   public
 
@@ -55,10 +59,30 @@ begin
   AboutGPL(Application.Title);
 end;
 
+procedure TfmMain.ShowVolume(AVol: TProDosVolume);
+var
+  Child: TfmVol;
+begin
+  try
+    Child := TfmVol.Create(Application);
+  except
+    on E: Exception do begin
+      try
+        AVol.Close;
+      except
+      end;
+      AVol.Free;
+      MessageDlg('Cannot create window', E.Message, mtError, [mbOK], 0);
+      exit;
+    end;
+  end;
+  Child.SetVolume(AVol);
+  Child.Show;
+end;
+
 procedure TfmMain.miOpenClick(Sender: TObject);
 var
   Vol: TProDosVolume;
-  Child: TfmVol;
 begin
   if not odHDV.Execute then begin
     exit;
@@ -78,21 +102,68 @@ begin
       exit;
     end;
   end;
+  ShowVolume(Vol);
+end;
+
+procedure TfmMain.miNewClick(Sender: TObject);
+var
+  Dlg: TSaveDialog;
+  Vol: TProDosVolume;
+  Blocks: integer;
+  BlocksStr, VolName: string;
+begin
+  Dlg := TSaveDialog.Create(nil);
   try
-    Child := TfmVol.Create(Application);
-  except
-    on E: Exception do begin
-      try
-        Vol.Close;
-      except
-      end;
-      Vol.Free;
-      MessageDlg('Cannot create window', E.Message, mtError, [mbOK], 0);
+    Dlg.Title := 'New ProDOS image';
+    Dlg.Filter := 'ProDOS disk images|*.hdv;*.po|All files (*.*)|*.*';
+    Dlg.DefaultExt := 'hdv';
+    Dlg.Options := Dlg.Options + [ofOverwritePrompt, ofEnableSizing];
+    if not Dlg.Execute then begin
       exit;
     end;
+    BlocksStr := '280';
+    if not InputQuery('New image', 'Number of 512-byte blocks (280=140K, 1600=800K):', BlocksStr) then begin
+      exit;
+    end;
+    if not TryStrToInt(BlocksStr, Blocks) then begin
+      MessageDlg('New image', 'Invalid number of blocks: ' + BlocksStr,
+        mtError, [mbOK], 0);
+      exit;
+    end;
+    VolName := 'NEWDISK';
+    if InputQuery('New image', 'Volume name:', VolName) then begin
+      VolName := UpperCase(Trim(VolName));
+    end
+    else begin
+      VolName := 'NEWDISK';
+    end;
+    if not ValidName(VolName) then begin
+      MessageDlg('New image', 'Invalid ProDOS volume name: ' + VolName,
+        mtError, [mbOK], 0);
+      exit;
+    end;
+    Vol := TProDosVolume.Create;
+    try
+      Vol.FileName := Dlg.FileName;
+      Vol.Init(Blocks);
+      Vol.Header.Rename(VolName);
+      Vol.Close;
+      Vol.Open;
+    except
+      on E: Exception do begin
+        try
+          Vol.Close;
+        except
+        end;
+        Vol.Free;
+        MessageDlg('Cannot create image', E.Message, mtError, [mbOK], 0);
+        exit;
+      end;
+    end;
+    ShowVolume(Vol);
+  finally
+    Dlg.Free;
   end;
-  Child.SetVolume(Vol);
-  Child.Show;
 end;
 
 end.

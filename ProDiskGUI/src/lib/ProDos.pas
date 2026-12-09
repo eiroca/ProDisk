@@ -26,13 +26,18 @@ interface
 const
   BlockSize = 512;
   RootBlock = 2;
+  VBMBlock = 6;
 
 type
   PBlock = ^TBlock;
   TBlock = array[0..BlockSize - 1] of uint8;
 
   PProDosDate = ^TProDosDate;
-  TProDosDate = packed array[0..1] of uint16;
+
+  TProDosDate = packed record
+    date: array[0..1] of uint8;
+    time: array[0..1] of uint8;
+  end;
 
   PProDosChain = ^TProDosChain;
 
@@ -107,11 +112,11 @@ type
 
   TProDosMultiItem = packed record
     case integer of
-      0: (volume: TProDosVolItem);
-      1: (dir: TProDosDirItem);
-      2: (FileItem: TProDosFileItem);
+      0: (info: TProDosItem);
+      1: (FileItem: TProDosFileItem);
+      $F: (volume: TProDosVolItem);
+      $E: (dir: TProDosDirItem);
   end;
-
 
   PDirBlock = ^TDirBlock;
 
@@ -171,10 +176,15 @@ procedure SetName(Itm: PProDosItem; aName: string);
 function Ext2Knd(Ext: string): uint8;
 function Knd2Ext(Kind: uint8): string;
 
-function MsDosName(Itm: PProDosFileItem): string;
+function MsDosName(Itm: PProDosFileItem; const ADir: string = ''): string;
 
+function ConvertDate(d: double): TProDosDate;
 function ProdosFileSizeOf(Itm: PProDosFileItem): longint;
 function FormatProdosDate(const ADate: TProDosDate): string;
+
+function ValidName(const aName: string): boolean;
+
+procedure DumpDirBlock(const blk: TBlock);
 
 implementation
 
@@ -187,23 +197,56 @@ begin
 end;
 
 
+function ConvertDate(d: double): TProDosDate;
+var
+  Year, Month, Day: uint16;
+  hh, mm, se, ms: uint16;
+  date, time: word;
+begin
+  DecodeDate(d, Year, Month, Day);
+  DecodeTime(d, hh, mm, se, ms);
+  if Year >= 2000 then begin
+    Dec(Year, 2000);
+  end
+  else begin
+    Dec(year, 1900);
+  end;
+  Year := Year and $7F;
+  date := Year shl 9 + Month shl 5 + Day;
+  time := hh shl 8 + mm;
+  Result.date[0] := date and $FF;
+  Result.date[1] := date shr 8;
+  Result.time[0] := time and $FF;
+  Result.time[1] := time shr 8;
+end;
+
 function FormatProdosDate(const ADate: TProDosDate): string;
 var
+  date: word;
+  time: word;
   yy, mo, dd, hh, mm: word;
 begin
-  if ADate[0] = 0 then begin
+  date := ADate.date[0] + 256 * ADate.date[1];
+  if (date = 0) then begin
     Result := '';
     exit;
   end;
-  dd := ADate[0] and $1F;
-  mo := (ADate[0] shr 5) and $0F;
-  yy := 1900 + (ADate[0] shr 9);
-  if ADate[1] = 0 then begin
+  dd := date and $1F;
+  mo := (date shr 5) and $0F;
+  yy := (date shr 9);
+  if (yy < 40) then begin
+    yy := yy + 2000;
+  end
+  else begin
+    yy := yy + 1900;
+  end;
+  time := Adate.time[0] + 256 * Adate.time[1];
+  if time = 0 then begin
     Result := Format('%.4d-%.2d-%.2d', [yy, mo, dd]);
   end
   else begin
-    hh := ADate[1] shr 8;
-    mm := ADate[1] and $FF;
+    hh := time shr 8;
+    mm := time and $FF;
     Result := Format('%.4d-%.2d-%.2d %.2d:%.2d', [yy, mo, dd, hh, mm]);
   end;
 end;
@@ -260,12 +303,13 @@ begin
   Result := ProDosExt[Kind];
 end;
 
-function MsDosName(Itm: PProDosFileItem): string;
+function MsDosName(Itm: PProDosFileItem; const ADir: string): string;
 var
-  tmp: string;
+  tmp, Base, Prefix: string;
   ps: integer;
-  Len: integer;
+  Len, Num: integer;
 begin
+  Prefix := IncludeTrailingPathDelimiter(ADir);
   with Itm^ do begin
     Len := KndLen and $0F;
     SetLength(Result, Len);
@@ -278,21 +322,53 @@ begin
     if Length(Result) > 8 then begin
       SetLength(Result, 8);
     end;
-    tmp := Result + '.' + Knd2Ext(Itm^.Kind);
-    if FileExists(tmp) then begin
-      ps := Length(Result) + 1;
-      if ps > 8 then begin
-        ps := 8;
+    Base := Result;
+    tmp := Base + '.' + Knd2Ext(Itm^.Kind);
+    if FileExists(Prefix + tmp) then begin
+      if Length(Base) > 7 then begin
+        SetLength(Base, 7);
       end;
-      SetLength(Result, ps);
-      Result[ps] := '0';
-      tmp := Result + '.' + Knd2Ext(Kind);
-      while FileExists(tmp) do begin
-        Inc(tmp[ps]);
-      end;
+      Num := 0;
+      repeat
+        Inc(Num);
+        tmp := Base + IntToStr(Num) + '.' + Knd2Ext(Kind);
+      until not FileExists(Prefix + tmp);
     end;
   end;
   Result := tmp;
+end;
+
+function ValidName(const aName: string): boolean;
+var
+  i: integer;
+begin
+  Result := (Length(aName) >= 1) and (Length(aName) <= 15);
+  if not Result then begin
+    exit;
+  end;
+  Result := UpCase(aName[1]) in ['A'..'Z'];
+  if not Result then begin
+    exit;
+  end;
+  for i := 2 to Length(aName) do begin
+    if not (UpCase(aName[i]) in ['A'..'Z', '0'..'9', '.']) then begin
+      Result := False;
+      exit;
+    end;
+  end;
+end;
+
+procedure DumpDirBlock(const blk: TBlock);
+var
+  Dir: PDirBlock;
+  i: integer;
+begin
+  Dir := @blk;
+  for i := 1 to 13 do begin
+    with dir^.items[i].FileItem do begin
+      Writeln(FileName, ' ', KndLen, ' ', FormatProdosDate(CreaDate));
+    end;
+  end;
 end;
 
 end.

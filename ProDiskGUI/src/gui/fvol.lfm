@@ -10,31 +10,104 @@ object fmVol: TfmVol
   Position = poDefaultPosOnly
   LCLVersion = '4.8.0.0'
   OnClose = FormClose
+  OnCreate = FormCreate
   OnDestroy = FormDestroy
   object pnlNav: TPanel
     Left = 0
-    Height = 30
+    Height = 34
     Top = 0
     Width = 640
     Align = alTop
     BevelOuter = bvNone
-    ClientHeight = 30
+    ClientHeight = 34
     ClientWidth = 640
     TabOrder = 2
     object btnUp: TButton
       Left = 4
       Height = 25
-      Top = 3
-      Width = 80
+      Top = 4
+      Width = 45
       Caption = 'Up'
       TabOrder = 0
       OnClick = btnUpClick
     end
+    object btnRefresh: TButton
+      Left = 53
+      Height = 25
+      Top = 4
+      Width = 65
+      Caption = 'Refresh'
+      TabOrder = 1
+      OnClick = btnRefreshClick
+    end
+    object btnNewFolder: TButton
+      Left = 122
+      Height = 25
+      Top = 4
+      Width = 78
+      Caption = 'New folder'
+      TabOrder = 2
+      OnClick = btnNewFolderClick
+    end
+    object btnImport: TButton
+      Left = 204
+      Height = 25
+      Top = 4
+      Width = 62
+      Caption = 'Import...'
+      TabOrder = 3
+      OnClick = btnImportClick
+    end
+    object btnImportDir: TButton
+      Left = 270
+      Height = 25
+      Top = 4
+      Width = 82
+      Caption = 'Import dir...'
+      TabOrder = 4
+      OnClick = btnImportDirClick
+    end
+    object btnExport: TButton
+      Left = 356
+      Height = 25
+      Top = 4
+      Width = 62
+      Caption = 'Export...'
+      TabOrder = 5
+      OnClick = btnExportClick
+    end
+    object btnDelete: TButton
+      Left = 422
+      Height = 25
+      Top = 4
+      Width = 58
+      Caption = 'Delete'
+      TabOrder = 6
+      OnClick = btnDeleteClick
+    end
+    object btnRename: TButton
+      Left = 484
+      Height = 25
+      Top = 4
+      Width = 65
+      Caption = 'Rename'
+      TabOrder = 7
+      OnClick = btnRenameClick
+    end
+    object btnInfo: TButton
+      Left = 553
+      Height = 25
+      Top = 4
+      Width = 50
+      Caption = 'Info'
+      TabOrder = 8
+      OnClick = btnInfoClick
+    end
   end
   object lvDir: TListView
     Left = 0
-    Height = 309
-    Top = 30
+    Height = 305
+    Top = 34
     Width = 640
     Align = alClient
     Columns = <    
@@ -54,7 +127,7 @@ object fmVol: TfmVol
       item
         Alignment = taRightJustify
         Caption = 'Blocks'
-        Width = 60
+        Width = 70
       end    
       item
         Caption = 'Modified'
@@ -74,13 +147,16 @@ object fmVol: TfmVol
     Width = 640
     Panels = <    
       item
-        Width = 320
+        Width = 300
       end    
       item
-        Width = 120
+        Width = 100
       end    
       item
-        Width = 120
+        Width = 100
+      end    
+      item
+        Width = 100
       end>
   end
 end

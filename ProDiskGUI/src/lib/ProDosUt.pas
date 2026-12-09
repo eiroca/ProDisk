@@ -99,14 +99,27 @@ begin
   PrintAccess := '';
 end;
 
-function PrintDate(Date: TProDosDate): string;
+function PrintDate(ADate: TProDosDate): string;
+var
+  date, time, yy, mo, dd, hh, mm: word;
 begin
-  if (Date[0] = 0) and (Date[1] = 0) then begin
+  date := ADate.date[0] + 256 * ADate.date[1];
+  time := Adate.time[0] + 256 * Adate.time[1];
+  if (date = 0) then begin
+    Result := '';
+    exit;
+  end;
+  if (date = 0) and (time = 0) then begin
     Write('<NO DATE>        ');
   end
   else begin
-    Write(Print2(Date[0] and $1F), '-', Print2((Date[0] shr 5) and $0F), '-', 1900 + Date[0] shr 9, ' ');
-    Write(Print2(Date[1] shr 8), ':', Print2(Date[1] and $FF), ' ');
+    dd := date and $1F;
+    mo := (date shr 5) and $0F;
+    yy := 1900 + (date shr 9);
+    hh := time shr 8;
+    mm := time and $FF;
+    Write(Print2(dd), '-', Print2(mo), '-', 1900 + yy, ' ');
+    Write(Print2(hh), ':', Print2(mm), ' ');
   end;
   PrintDate := '';
 end;
@@ -307,11 +320,9 @@ begin
       case (PProDosItem(Itm)^.KndLen and $F0) shr 4 of
         $0F: begin
           PrintVolItem(Itm, Ext);
-          Inc(i);
         end;
         $0E: begin
           PrintSubItem(Itm, Ext);
-          Inc(i);
         end;
         $0D: begin
           PrintSubFileItem(Itm, Ext);

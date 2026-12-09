@@ -69,6 +69,7 @@
         <Filename Value="ext/FAboutGPL.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="fmAboutGPL"/>
+        <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
       </Unit>
     </Units>

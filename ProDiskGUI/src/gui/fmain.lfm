@@ -18,6 +18,11 @@ object fmMain: TfmMain
         ShortCut = 16463
         OnClick = miOpenClick
       end
+      object miNew: TMenuItem
+        Caption = '&New image...'
+        ShortCut = 16462
+        OnClick = miNewClick
+      end
       object N1: TMenuItem
         Caption = '-'
       end

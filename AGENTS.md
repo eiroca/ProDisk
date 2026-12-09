@@ -35,3 +35,7 @@ lazbuild ProDiskGUI/src/ProDiskGUI.lpi # GUI  -> ProDiskGUI/target/ProDiskGUI
 - `.lps` session files and `**/backup/` are gitignored. Do not edit or commit them; `ProDisk/src/backup/` contains stale project copies.
 - Path handling is Windows/Delphi-inherited: ProDOS names are uppercase, max 15 chars; opening appends `.hdv` when the literal name is missing; export joins paths with `\` and directory import appends `\*.*`. On Linux, `export`, `exportdir`, and directory import are unreliable — use single-file `import` for smoke tests.
 - ProDOS image basics: 512-byte blocks, root/volume block 2, file kinds 1/2/3 (seedling/sapling/tree), and a volume bitmap that must be written back on close.
+
+## Documentation
+If you need information about ProDos file system you can use this site: https://prodos8.com/docs/techref/file-organization/
+

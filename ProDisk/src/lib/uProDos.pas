@@ -839,11 +839,9 @@ begin
       case Kind of
         $0F: begin
           PrintVolItem(Itm, Ext);
-          Inc(i);
         end;
         $0E: begin
           PrintSubItem(Itm, Ext);
-          Inc(i);
         end;
         $0D: begin
           PrintSubFileItem(Itm, Ext);
@@ -876,6 +874,7 @@ var
   Pos: word;
   i: word;
   Nm: TNameStr;
+  Kind: byte;
 begin
   Pos := 4;
   with Disk do begin
@@ -891,7 +890,8 @@ begin
         ReadBlock(Dsk, Lnk[1], Buf);
       end;
       Itm := @Buf[Pos];
-      if (Itm^.KndLen and $F0) <> 0 then begin
+      Kind := (Itm^.KndLen and $F0) shr 4;
+      if (Kind <> 0) and (Kind <> $E) and (Kind <> $F) then begin
         Inc(i);
         Nm := GetName(Itm, True);
         if Name = Nm then begin
@@ -1027,7 +1027,7 @@ begin
         ExportFile(Disk, Itm^, Name);
         Inc(i);
       end
-      else if Kind <> 0 then begin
+      else if (Kind <> 0) and (Kind <> $E) and (Kind <> $F) then begin
         Inc(i);
       end;
       Inc(Pos, Dir.ItmLen);
