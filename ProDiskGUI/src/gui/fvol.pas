@@ -41,9 +41,30 @@ type
     btnRefresh: TButton;
     btnRename: TButton;
     btnUp: TButton;
+    btnView: TButton;
+    ddExport: TSelectDirectoryDialog;
+    ddImport: TSelectDirectoryDialog;
     lvDir: TListView;
+    miDelete: TMenuItem;
+    miExport: TMenuItem;
+    miExportAll: TMenuItem;
+    miImport: TMenuItem;
+    miImportDir: TMenuItem;
+    miInfo: TMenuItem;
+    miNewFolder: TMenuItem;
+    miOpen: TMenuItem;
+    miRefresh: TMenuItem;
+    miRename: TMenuItem;
+    miSep1: TMenuItem;
+    miSep2: TMenuItem;
+    miSep3: TMenuItem;
+    miSep4: TMenuItem;
+    miView: TMenuItem;
+    odImport: TOpenDialog;
     pnlNav: TPanel;
+    pmDir: TPopupMenu;
     sbStatus: TStatusBar;
+    sdExport: TSaveDialog;
     procedure btnDeleteClick(Sender: TObject);
     procedure btnExportClick(Sender: TObject);
     procedure btnImportClick(Sender: TObject);
@@ -53,17 +74,17 @@ type
     procedure btnRefreshClick(Sender: TObject);
     procedure btnRenameClick(Sender: TObject);
     procedure btnUpClick(Sender: TObject);
+    procedure btnViewClick(Sender: TObject);
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
-    procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
+    procedure lvDirCustomDrawItem(Sender: TCustomListView; Item: TListItem;
+      State: TCustomDrawState; var DefaultDraw: Boolean);
     procedure lvDirDblClick(Sender: TObject);
     procedure lvDirKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
     procedure miExportAllClick(Sender: TObject);
-    procedure miViewClick(Sender: TObject);
   private
     FVolume: TProDosVolume;
     FDirBlk: uint16;
-    FPopup: TPopupMenu;
     function AddEntry(Itm: PProDosItem): boolean;
     function CurrentPath: string;
     function SelectedName: string;
@@ -73,14 +94,64 @@ type
     procedure Reload;
     procedure ShowEntryInfo;
     procedure ShowFileContents;
+    procedure ShowInfo(const ATitle, AText: string);
     procedure ShowVolumeInfo;
   public
+    procedure RefreshColors;
     procedure SetVolume(AVolume: TProDosVolume);
   end;
 
 implementation
 
+uses
+  FView, FInfo, FNameInput, UGuiConfig;
+
 {$R *.lfm}
+
+function AccessText(Access: byte): string;
+begin
+  Result := '';
+  if (Access and af_Read) <> 0 then begin
+    Result := Result + 'R';
+  end
+  else begin
+    Result := Result + '-';
+  end;
+  if (Access and af_Write) <> 0 then begin
+    Result := Result + 'W';
+  end
+  else begin
+    Result := Result + '-';
+  end;
+  if (Access and af_Modify) <> 0 then begin
+    Result := Result + 'B';
+  end
+  else begin
+    Result := Result + '-';
+  end;
+  if (Access and af_Rename) <> 0 then begin
+    Result := Result + 'N';
+  end
+  else begin
+    Result := Result + '-';
+  end;
+  if (Access and af_Delete) <> 0 then begin
+    Result := Result + 'D';
+  end
+  else begin
+    Result := Result + '-';
+  end;
+end;
+
+function ItemAccess(Itm: PProDosItem): byte;
+begin
+  case (Itm^.KndLen and $F0) shr 4 of
+    $F: Result := PProDosVolItem(Itm)^.Access;
+    $E: Result := PProDosDirItem(Itm)^.Access;
+    $D, 1..3: Result := PProDosFileItem(Itm)^.Access;
+    else Result := 0;
+  end;
+end;
 
 function TfmVol.AddEntry(Itm: PProDosItem): boolean;
 var
@@ -100,6 +171,7 @@ begin
     $F: begin
       Li.Caption := '/' + ItemName;
       Li.SubItems.Add('Volume');
+      Li.SubItems.Add(AccessText(ItemAccess(Itm)));
       Li.SubItems.Add('');
       Li.SubItems.Add('');
       Li.SubItems.Add(FormatProdosDate(PProDosVolItem(Itm)^.CreaDate));
@@ -107,6 +179,7 @@ begin
     $E: begin
       Li.Caption := '..';
       Li.SubItems.Add('Up');
+      Li.SubItems.Add(AccessText(ItemAccess(Itm)));
       Li.SubItems.Add('');
       Li.SubItems.Add('');
       Li.SubItems.Add(FormatProdosDate(PProDosDirItem(Itm)^.CreaDate));
@@ -114,6 +187,7 @@ begin
     $D: begin
       Li.Caption := ItemName;
       Li.SubItems.Add('DIR');
+      Li.SubItems.Add(AccessText(ItemAccess(Itm)));
       Li.SubItems.Add(IntToStr(ProDosFileSizeOf(PProDosFileItem(Itm))));
       Li.SubItems.Add(IntToStr(PProDosFileItem(Itm)^.SizBlk));
       Li.SubItems.Add(FormatProdosDate(PProDosFileItem(Itm)^.ModiDate));
@@ -123,6 +197,7 @@ begin
     1..3: begin
       Li.Caption := ItemName;
       Li.SubItems.Add(Knd2Ext(PProDosFileItem(Itm)^.Kind));
+      Li.SubItems.Add(AccessText(ItemAccess(Itm)));
       Li.SubItems.Add(IntToStr(ProDosFileSizeOf(PProDosFileItem(Itm))));
       Li.SubItems.Add(IntToStr(PProDosFileItem(Itm)^.SizBlk));
       Li.SubItems.Add(FormatProdosDate(PProDosFileItem(Itm)^.ModiDate));
@@ -134,8 +209,51 @@ begin
       Li.SubItems.Add('');
       Li.SubItems.Add('');
       Li.SubItems.Add('');
+      Li.SubItems.Add('');
     end;
   end;
+end;
+
+procedure TfmVol.RefreshColors;
+begin
+  if lvDir <> nil then begin
+    lvDir.Invalidate;
+  end;
+end;
+
+procedure TfmVol.lvDirCustomDrawItem(Sender: TCustomListView;
+  Item: TListItem; State: TCustomDrawState; var DefaultDraw: Boolean);
+var
+  R: TRect;
+  Txt, KindText: string;
+  C: TColor;
+begin
+  if (Item = nil) or (Item.SubItems.Count = 0) then begin
+    exit;
+  end;
+  KindText := Item.SubItems[0];
+  if KindText = 'DIR' then begin
+    C := DirectoryColor;
+  end
+  else if (KindText = 'Volume') or (KindText = 'Up') then begin
+    exit;
+  end
+  else begin
+    C := FileColor;
+  end;
+  if cdsSelected in State then begin
+    exit;
+  end;
+  DefaultDraw := False;
+  Txt := Item.Caption;
+  R := Item.DisplayRect(drLabel);
+  WriteLn('CD ', Txt, ' rect=', R.Left, ',', R.Top, ',', R.Right, ',', R.Bottom,
+    ' color=', ColorToString(C));
+  Sender.Canvas.Font.Assign(Sender.Font);
+  Sender.Canvas.Font.Color := C;
+  Sender.Canvas.Brush.Style := bsClear;
+  Sender.Canvas.TextRect(R, R.Left + 2,
+    R.Top + (R.Height - Sender.Canvas.TextHeight(Txt)) div 2, Txt);
 end;
 
 function TfmVol.CurrentPath: string;
@@ -316,86 +434,6 @@ begin
   end;
 end;
 
-procedure TfmVol.FormCreate(Sender: TObject);
-var
-  Mi: TMenuItem;
-begin
-  FPopup := TPopupMenu.Create(Self);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '&Open';
-  Mi.OnClick := @lvDirDblClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '&View...';
-  Mi.OnClick := @miViewClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '-';
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '&Export selected...';
-  Mi.OnClick := @btnExportClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := 'Export &all...';
-  Mi.OnClick := @miExportAllClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '-';
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '&Import files...';
-  Mi.OnClick := @btnImportClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := 'Import &directory...';
-  Mi.OnClick := @btnImportDirClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '-';
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := 'New &folder...';
-  Mi.OnClick := @btnNewFolderClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '&Rename...';
-  Mi.OnClick := @btnRenameClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '&Delete';
-  Mi.OnClick := @btnDeleteClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '-';
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := 'Refres&h';
-  Mi.OnClick := @btnRefreshClick;
-  FPopup.Items.Add(Mi);
-
-  Mi := TMenuItem.Create(FPopup);
-  Mi.Caption := '&Info...';
-  Mi.OnClick := @btnInfoClick;
-  FPopup.Items.Add(Mi);
-
-  lvDir.PopupMenu := FPopup;
-end;
-
 procedure TfmVol.btnUpClick(Sender: TObject);
 begin
   GoUp(FDirBlk);
@@ -419,13 +457,20 @@ procedure TfmVol.btnNewFolderClick(Sender: TObject);
 var
   Nm: string;
   Dir: TProDosDirectory;
+  Dlg: TfmNameInput;
 begin
   if FVolume = nil then begin
     exit;
   end;
-  Nm := 'NEWDIR';
-  if not InputQuery('New folder', 'ProDOS name:', Nm) then begin
-    exit;
+  Dlg := TfmNameInput.Create(nil);
+  try
+    Dlg.Configure('New folder', 'ProDOS name:', 'NEWDIR');
+    if Dlg.ShowModal <> mrOk then begin
+      exit;
+    end;
+    Nm := Dlg.Value;
+  finally
+    Dlg.Free;
   end;
   try
     Dir := TProDosDirectory.Create(FVolume, FDirBlk);
@@ -444,69 +489,54 @@ end;
 
 procedure TfmVol.btnImportClick(Sender: TObject);
 var
-  Dlg: TOpenDialog;
   Dir: TProDosDirectory;
   i: integer;
 begin
   if FVolume = nil then begin
     exit;
   end;
-  Dlg := TOpenDialog.Create(nil);
+  if not odImport.Execute then begin
+    exit;
+  end;
   try
-    Dlg.Title := 'Import files';
-    Dlg.Options := [ofFileMustExist, ofAllowMultiSelect, ofEnableSizing];
-    if not Dlg.Execute then begin
-      exit;
-    end;
+    Dir := TProDosDirectory.Create(FVolume, FDirBlk);
     try
-      Dir := TProDosDirectory.Create(FVolume, FDirBlk);
-      try
-        for i := 0 to Dlg.Files.Count - 1 do begin
-          Dir.ImportFile(Dlg.Files[i]);
-        end;
-      finally
-        Dir.Free;
+      for i := 0 to odImport.Files.Count - 1 do begin
+        Dir.ImportFile(odImport.Files[i]);
       end;
-      Reload;
-    except
-      on E: Exception do begin
-        MessageDlg('Import files', E.Message, mtError, [mbOK], 0);
-      end;
+    finally
+      Dir.Free;
     end;
-  finally
-    Dlg.Free;
+    Reload;
+  except
+    on E: Exception do begin
+      MessageDlg('Import files', E.Message, mtError, [mbOK], 0);
+    end;
   end;
 end;
 
 procedure TfmVol.btnImportDirClick(Sender: TObject);
 var
-  Dlg: TSelectDirectoryDialog;
   Dir: TProDosDirectory;
 begin
   if FVolume = nil then begin
     exit;
   end;
-  Dlg := TSelectDirectoryDialog.Create(nil);
+  if not ddImport.Execute then begin
+    exit;
+  end;
   try
-    Dlg.Title := 'Import directory';
-    if not Dlg.Execute then begin
-      exit;
-    end;
+    Dir := TProDosDirectory.Create(FVolume, FDirBlk);
     try
-      Dir := TProDosDirectory.Create(FVolume, FDirBlk);
-      try
-        Dir.ImportFiles(Dlg.FileName);
-      finally
-        Dir.Free;
-      end;
-      Reload;
-    except
-      on E: Exception do begin
-        MessageDlg('Import directory', E.Message, mtError, [mbOK], 0);
-      end;
+      Dir.ImportFiles(ddImport.FileName);
+    finally
+      Dir.Free;
     end;
-  finally
-    Dlg.Free;
+    Reload;
+  except
+    on E: Exception do begin
+      MessageDlg('Import directory', E.Message, mtError, [mbOK], 0);
+    end;
   end;
 end;
 
@@ -516,8 +546,6 @@ var
   Dir: TProDosDirectory;
   Itm: TProDosItem;
   Kind: byte;
-  SaveDlg: TSaveDialog;
-  DirDlg: TSelectDirectoryDialog;
   SelDir: TProDosDirectory;
 begin
   if FVolume = nil then begin
@@ -536,32 +564,19 @@ begin
       end;
       Kind := (Itm.KndLen and $F0) shr 4;
       if (Kind < 1) or (Kind > 3) then begin
-        DirDlg := TSelectDirectoryDialog.Create(nil);
-        try
-          DirDlg.Title := 'Export directory to';
-          if DirDlg.Execute then begin
-            SelDir := TProDosDirectory.Create(FVolume, PProDosFileItem(@Itm)^.PosBlk);
-            try
-              SelDir.ExportDir(DirDlg.FileName);
-            finally
-              SelDir.Free;
-            end;
+        if ddExport.Execute then begin
+          SelDir := TProDosDirectory.Create(FVolume, PProDosFileItem(@Itm)^.PosBlk);
+          try
+            SelDir.ExportDir(ddExport.FileName);
+          finally
+            SelDir.Free;
           end;
-        finally
-          DirDlg.Free;
         end;
         exit;
       end;
-      SaveDlg := TSaveDialog.Create(nil);
-      try
-        SaveDlg.Title := 'Export file';
-        SaveDlg.FileName := LocalName(PProDosFileItem(@Itm));
-        SaveDlg.Options := SaveDlg.Options + [ofOverwritePrompt];
-        if SaveDlg.Execute then begin
-          Dir.ExportFile(Itm, SaveDlg.FileName);
-        end;
-      finally
-        SaveDlg.Free;
+      sdExport.FileName := LocalName(PProDosFileItem(@Itm));
+      if sdExport.Execute then begin
+        Dir.ExportFile(Itm, sdExport.FileName);
       end;
     finally
       Dir.Free;
@@ -576,34 +591,27 @@ end;
 procedure TfmVol.miExportAllClick(Sender: TObject);
 var
   Dir: TProDosDirectory;
-  DirDlg: TSelectDirectoryDialog;
 begin
   if FVolume = nil then begin
     exit;
   end;
-  DirDlg := TSelectDirectoryDialog.Create(nil);
+  if not ddExport.Execute then begin
+    exit;
+  end;
   try
-    DirDlg.Title := 'Export directory to';
-    if not DirDlg.Execute then begin
-      exit;
-    end;
+    Dir := TProDosDirectory.Create(FVolume, FDirBlk);
     try
-      Dir := TProDosDirectory.Create(FVolume, FDirBlk);
-      try
-        Dir.ExportDir(DirDlg.FileName);
-      finally
-        Dir.Free;
-      end;
-      MessageDlg('Export completed',
-        'Files exported to' + LineEnding + DirDlg.FileName,
-        mtInformation, [mbOK], 0);
-    except
-      on E: Exception do begin
-        MessageDlg('Export', E.Message, mtError, [mbOK], 0);
-      end;
+      Dir.ExportDir(ddExport.FileName);
+    finally
+      Dir.Free;
     end;
-  finally
-    DirDlg.Free;
+    MessageDlg('Export completed',
+      'Files exported to' + LineEnding + ddExport.FileName,
+      mtInformation, [mbOK], 0);
+  except
+    on E: Exception do begin
+      MessageDlg('Export', E.Message, mtError, [mbOK], 0);
+    end;
   end;
 end;
 
@@ -643,6 +651,7 @@ procedure TfmVol.btnRenameClick(Sender: TObject);
 var
   OldNm, NewNm: string;
   Dir: TProDosDirectory;
+  Dlg: TfmNameInput;
 begin
   if FVolume = nil then begin
     exit;
@@ -653,9 +662,15 @@ begin
       [mbOK], 0);
     exit;
   end;
-  NewNm := OldNm;
-  if not InputQuery('Rename', 'New ProDOS name:', NewNm) then begin
-    exit;
+  Dlg := TfmNameInput.Create(nil);
+  try
+    Dlg.Configure('Rename', 'New ProDOS name:', OldNm);
+    if Dlg.ShowModal <> mrOk then begin
+      exit;
+    end;
+    NewNm := Dlg.Value;
+  finally
+    Dlg.Free;
   end;
   try
     Dir := TProDosDirectory.Create(FVolume, FDirBlk);
@@ -686,6 +701,19 @@ begin
   end;
 end;
 
+procedure TfmVol.ShowInfo(const ATitle, AText: string);
+var
+  Dlg: TfmInfo;
+begin
+  Dlg := TfmInfo.Create(nil);
+  try
+    Dlg.SetContent(ATitle, AText);
+    Dlg.ShowModal;
+  finally
+    Dlg.Free;
+  end;
+end;
+
 procedure TfmVol.ShowVolumeInfo;
 var
   S: string;
@@ -696,7 +724,7 @@ begin
       LineEnding + 'Directory items: %d', [FVolume.Header.Name, FormatProdosDate(CreaDate), TotalBlk,
       FVolume.VBM.FreeBlocks, TotalBlk - FVolume.VBM.FreeBlocks, VBMBlk, NumItem]);
   end;
-  MessageDlg('Volume information', S, mtInformation, [mbOK], 0);
+  ShowInfo('Volume information', S);
 end;
 
 procedure TfmVol.ShowEntryInfo;
@@ -709,6 +737,9 @@ var
   SubBuf: TBlock;
   SubInfo: TProDosDirItem;
 begin
+  if FVolume = nil then begin
+    exit;
+  end;
   Nm := SelectedName;
   if Nm = '' then begin
     ShowVolumeInfo;
@@ -722,11 +753,11 @@ begin
     Kind := (Itm.KndLen and $F0) shr 4;
     if (Kind >= 1) and (Kind <= 3) then begin
       with PProDosFileItem(@Itm)^ do begin
-        S := Format('Name: %s' + LineEnding + 'Type: %s' + LineEnding +
-          'Size: %d bytes' + LineEnding + 'Blocks: %d' + LineEnding + 'Created: %s' +
-          LineEnding + 'Modified: %s' + LineEnding + 'Access: $%.2x' + LineEnding + 'Auxiliary: $%.4x',
-          [ProDos.GetName(@Itm), Knd2Ext(PProDosFileItem(@Itm)^.Kind), ProDosFileSizeOf(@Itm),
-          SizBlk, FormatProdosDate(CreaDate), FormatProdosDate(ModiDate), Access, AuxBit]);
+        S := Format('Name: %s' + LineEnding + 'Type: %s' + LineEnding + 'Size: %d bytes' +
+          LineEnding + 'Blocks: %d' + LineEnding + 'Created: %s' + LineEnding + 'Modified: %s' +
+          LineEnding + 'Access: $%.2x' + LineEnding + 'Auxiliary: $%.4x', [ProDos.GetName(@Itm),
+          Knd2Ext(PProDosFileItem(@Itm)^.Kind), ProDosFileSizeOf(@Itm), SizBlk, FormatProdosDate(CreaDate),
+          FormatProdosDate(ModiDate), Access, AuxBit]);
       end;
     end
     else if Kind = $D then begin
@@ -739,7 +770,7 @@ begin
     else begin
       S := Format('Name: %s' + LineEnding + 'Kind: $%.2x', [ProDos.GetName(@Itm), Kind]);
     end;
-    MessageDlg('Entry information', S, mtInformation, [mbOK], 0);
+    ShowInfo('Entry information', S);
   finally
     Dir.Free;
   end;
@@ -757,16 +788,14 @@ var
   FSize: longint;
   Data: TBytes;
   ViewText, S: string;
-  Dlg: TForm;
-  Memo: TMemo;
-  Btn: TButton;
+  Viewer: TfmView;
 begin
+  if FVolume = nil then begin
+    exit;
+  end;
   Nm := SelectedName;
   if Nm = '' then begin
     ShowVolumeInfo;
-    exit;
-  end;
-  if FVolume = nil then begin
     exit;
   end;
   ViewText := '';
@@ -850,32 +879,16 @@ begin
     Dir.Free;
   end;
 
-  Dlg := TForm.CreateNew(nil);
+  Viewer := TfmView.Create(nil);
   try
-    Dlg.Caption := Nm + ' - ' + FVolume.Header.Name;
-    Dlg.Width := 720;
-    Dlg.Height := 520;
-    Dlg.Position := poMainFormCenter;
-    Memo := TMemo.Create(Dlg);
-    Memo.Parent := Dlg;
-    Memo.Align := alClient;
-    Memo.ScrollBars := ssBoth;
-    Memo.WordWrap := False;
-    Memo.ReadOnly := True;
-    Memo.Font.Name := 'Monospace';
-    Memo.Lines.Text := ViewText;
-    Btn := TButton.Create(Dlg);
-    Btn.Parent := Dlg;
-    Btn.Caption := 'Close';
-    Btn.ModalResult := mrOk;
-    Btn.Align := alBottom;
-    Dlg.ShowModal;
+    Viewer.SetContent(Nm + ' - ' + FVolume.Header.Name, ViewText);
+    Viewer.ShowModal;
   finally
-    Dlg.Free;
+    Viewer.Free;
   end;
 end;
 
-procedure TfmVol.miViewClick(Sender: TObject);
+procedure TfmVol.btnViewClick(Sender: TObject);
 begin
   ShowFileContents;
 end;

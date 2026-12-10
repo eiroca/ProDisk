@@ -1,0 +1,94 @@
+object fmNewImage: TfmNewImage
+  Left = 0
+  Height = 189
+  Top = 0
+  Width = 500
+  ActiveControl = edtFile
+  BorderStyle = bsDialog
+  Caption = 'New ProDOS image'
+  ClientHeight = 189
+  ClientWidth = 500
+  Position = poMainFormCenter
+  LCLVersion = '4.8.0.0'
+  object lblFile: TLabel
+    Left = 12
+    Height = 19
+    Top = 18
+    Width = 73
+    Caption = '&Image file:'
+    FocusControl = edtFile
+  end
+  object lblBlocks: TLabel
+    Left = 12
+    Height = 19
+    Top = 58
+    Width = 51
+    Caption = '&Blocks:'
+    FocusControl = edtBlocks
+  end
+  object lblVolume: TLabel
+    Left = 12
+    Height = 19
+    Top = 104
+    Width = 100
+    Caption = '&Volume name:'
+    FocusControl = edtVolume
+  end
+  object edtFile: TEdit
+    Left = 120
+    Height = 36
+    Top = 14
+    Width = 290
+    TabOrder = 0
+  end
+  object btnBrowse: TButton
+    Left = 418
+    Height = 25
+    Top = 13
+    Width = 70
+    Caption = 'Browse...'
+    TabOrder = 1
+    OnClick = btnBrowseClick
+  end
+  object edtBlocks: TEdit
+    Left = 120
+    Height = 36
+    Top = 56
+    Width = 100
+    TabOrder = 2
+    Text = '280'
+  end
+  object edtVolume: TEdit
+    Left = 120
+    Height = 36
+    Top = 96
+    Width = 160
+    TabOrder = 3
+    Text = 'NEWDISK'
+  end
+  object btnOK: TButton
+    Left = 330
+    Height = 25
+    Top = 150
+    Width = 75
+    Caption = 'OK'
+    TabOrder = 4
+    OnClick = btnOKClick
+  end
+  object btnCancel: TButton
+    Left = 413
+    Height = 25
+    Top = 150
+    Width = 75
+    Caption = 'Cancel'
+    ModalResult = 2
+    TabOrder = 5
+  end
+  object sdImage: TSaveDialog
+    DefaultExt = '.hdv'
+    Filter = 'ProDOS disk images|*.hdv;*.po|All files (*.*)|*.*'
+    Options = [ofOverwritePrompt, ofEnableSizing]
+    Left = 24
+    Top = 128
+  end
+end

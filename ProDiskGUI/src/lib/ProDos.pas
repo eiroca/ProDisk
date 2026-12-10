@@ -221,7 +221,7 @@ begin
   date := Year shl 9 + Month shl 5 + Day;
   time := hh shl 8 + mm;
   Result.date := date;
-  Result.time := time ;
+  Result.time := time;
 end;
 
 function FormatProDosDate(const ADate: TProDosDate): string;
@@ -309,9 +309,9 @@ end;
 
 function LocalName(Itm: PProDosFileItem; const ADir: string): string;
 var
-  tmp, ext, Base, Prefix: string;
-  ps: integer;
+  tmp, ext, Base, Stem, Prefix: string;
   Len, Num: integer;
+  HasExt: boolean;
 begin
   Prefix := IncludeTrailingPathDelimiter(ADir);
   with Itm^ do begin
@@ -320,13 +320,19 @@ begin
     Move(FileName, Result[1], Len);
     Base := Result;
     ext := '.' + Knd2Ext(Itm^.Kind);
-    tmp := Base + ext;
-    if FileExists(Prefix + tmp) then begin
-      Num := 0;
-      repeat
-        Inc(Num);
-        tmp := Base + IntToStr(Num) + ext;
-      until not FileExists(Prefix + tmp);
+    Stem := Base;
+    HasExt := (Length(Base) >= Length(ext)) and SameText(Copy(Base, Length(Base) - Length(ext) + 1, Length(ext)), ext);
+    if HasExt then begin
+      Stem := Copy(Base, 1, Length(Base) - Length(ext));
+      tmp := Base;
+    end
+    else begin
+      tmp := Base + ext;
+    end;
+    Num := 0;
+    while FileExists(Prefix + tmp) do begin
+      Inc(Num);
+      tmp := Stem + IntToStr(Num) + ext;
     end;
   end;
   Result := tmp;

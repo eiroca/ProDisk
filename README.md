@@ -9,7 +9,7 @@ The repository contains two Lazarus / Free Pascal projects:
 | Project | Description |
 | --- | --- |
 | `ProDisk` | Console command-line tool; the complete implementation. |
-| `ProDiskGUI` | LCL graphical application; work in progress. |
+| `ProDiskGUI` | LCL graphical application; volume browser with import/export and settings. |
 
 ## Requirements
 
@@ -52,7 +52,7 @@ case-insensitive:
 | `close` | Close the current image. |
 | `dir`, `cat`, `ls`, `catalog` | List the current ProDOS directory. |
 | `cd <dir>`, `cd ..`, `cd /` | Change the ProDOS directory. |
-| `prefix [dir]` | Show or change the ProDOS prefix. |
+| `prefix [<name> \| .. \| /]` | Show or change the ProDOS prefix. |
 | `stat` | Show volume bitmap statistics. |
 | `import <file-or-pattern>` | Import one or more files from the host filesystem. |
 | `export <prodos-file> [host-file]` | Export a ProDOS file. |
@@ -79,6 +79,26 @@ are uppercase and limited to 15 characters. The exporter constructs host paths
 with `\`, so `export` and `exportdir` may behave incorrectly on Linux; fixing
 cross-platform path handling is a known limitation. Single-file `import` works
 with normal host paths.
+
+## GUI usage
+
+The LCL GUI (`ProDiskGUI`) is an MDI application with a main window (`TfmMain`)
+and a volume browser (`TfmVol`).
+
+### Main window (`gui/fmain.pas`)
+
+Menu **File**: *Open…* (open an `.hdv`, `.po` or `.2mg` image),
+*New image…* (create a new ProDOS image: file, block count and volume name),
+*Settings…* (directory/file colors, persisted to `ProDiskGUI.ini`), *About*
+(GPL notice) and *Exit*.
+
+### Volume browser (`gui/fvol.pas`)
+
+Shows the current ProDOS directory in a `TListView` with columns Name, Type,
+Access, Size, Blocks and Modified. Buttons/menu items: **Up**, **Refresh**,
+**New folder…**, **Rename…**, **Delete**, **Info…**, **View…**,
+**Import files…**, **Import directory…**, **Export selected…** and
+**Export all…**.
 
 ## License
 

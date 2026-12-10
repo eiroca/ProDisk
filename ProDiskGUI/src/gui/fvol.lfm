@@ -2,25 +2,24 @@ object fmVol: TfmVol
   Left = 0
   Height = 360
   Top = 0
-  Width = 640
+  Width = 738
   Caption = 'Volume'
   ClientHeight = 360
-  ClientWidth = 640
+  ClientWidth = 738
   FormStyle = fsMDIChild
   Position = poDefaultPosOnly
   LCLVersion = '4.8.0.0'
   OnClose = FormClose
-  OnCreate = FormCreate
   OnDestroy = FormDestroy
   object pnlNav: TPanel
     Left = 0
     Height = 34
     Top = 0
-    Width = 640
+    Width = 738
     Align = alTop
     BevelOuter = bvNone
     ClientHeight = 34
-    ClientWidth = 640
+    ClientWidth = 738
     TabOrder = 2
     object btnUp: TButton
       Left = 4
@@ -44,63 +43,72 @@ object fmVol: TfmVol
       Left = 122
       Height = 25
       Top = 4
-      Width = 78
+      Width = 86
       Caption = 'New folder'
       TabOrder = 2
       OnClick = btnNewFolderClick
     end
     object btnImport: TButton
-      Left = 204
+      Left = 216
       Height = 25
       Top = 4
-      Width = 62
+      Width = 78
       Caption = 'Import...'
       TabOrder = 3
       OnClick = btnImportClick
     end
     object btnImportDir: TButton
-      Left = 270
+      Left = 304
       Height = 25
       Top = 4
-      Width = 82
+      Width = 90
       Caption = 'Import dir...'
       TabOrder = 4
       OnClick = btnImportDirClick
     end
     object btnExport: TButton
-      Left = 356
+      Left = 400
       Height = 25
       Top = 4
-      Width = 62
+      Width = 82
       Caption = 'Export...'
       TabOrder = 5
       OnClick = btnExportClick
     end
-    object btnDelete: TButton
-      Left = 422
+    object btnView: TButton
+      Left = 488
       Height = 25
       Top = 4
-      Width = 58
-      Caption = 'Delete'
+      Width = 46
+      Caption = 'View'
       TabOrder = 6
+      OnClick = btnViewClick
+    end
+    object btnDelete: TButton
+      Left = 544
+      Height = 25
+      Top = 4
+      Width = 52
+      Caption = 'Delete'
+      TabOrder = 7
       OnClick = btnDeleteClick
     end
     object btnRename: TButton
-      Left = 484
+      Left = 600
       Height = 25
       Top = 4
-      Width = 65
+      Width = 68
       Caption = 'Rename'
-      TabOrder = 7
+      TabOrder = 8
       OnClick = btnRenameClick
     end
     object btnInfo: TButton
-      Left = 553
+      Left = 672
       Height = 25
       Top = 4
       Width = 50
       Caption = 'Info'
-      TabOrder = 8
+      TabOrder = 9
       OnClick = btnInfoClick
     end
   end
@@ -108,21 +116,25 @@ object fmVol: TfmVol
     Left = 0
     Height = 305
     Top = 34
-    Width = 640
+    Width = 738
     Align = alClient
     Columns = <    
       item
         Caption = 'Name'
-        Width = 200
+        Width = 190
       end    
       item
         Caption = 'Type'
-        Width = 60
+        Width = 55
+      end    
+      item
+        Caption = 'Access'
+        Width = 70
       end    
       item
         Alignment = taRightJustify
         Caption = 'Size'
-        Width = 90
+        Width = 80
       end    
       item
         Alignment = taRightJustify
@@ -131,12 +143,16 @@ object fmVol: TfmVol
       end    
       item
         Caption = 'Modified'
-        Width = 215
+        Width = 258
       end>
+    Font.Name = 'Monospace'
+    ParentFont = False
+    PopupMenu = pmDir
     ReadOnly = True
     RowSelect = True
     TabOrder = 0
     ViewStyle = vsReport
+    OnCustomDrawItem = lvDirCustomDrawItem
     OnDblClick = lvDirDblClick
     OnKeyDown = lvDirKeyDown
   end
@@ -144,7 +160,7 @@ object fmVol: TfmVol
     Left = 0
     Height = 21
     Top = 339
-    Width = 640
+    Width = 738
     Panels = <    
       item
         Width = 300
@@ -158,5 +174,88 @@ object fmVol: TfmVol
       item
         Width = 100
       end>
+  end
+  object pmDir: TPopupMenu
+    Left = 148
+    Top = 88
+    object miOpen: TMenuItem
+      Caption = '&Open'
+      OnClick = lvDirDblClick
+    end
+    object miView: TMenuItem
+      Caption = '&View...'
+      OnClick = btnViewClick
+    end
+    object miSep1: TMenuItem
+      Caption = '-'
+    end
+    object miExport: TMenuItem
+      Caption = '&Export selected...'
+      OnClick = btnExportClick
+    end
+    object miExportAll: TMenuItem
+      Caption = 'Export &all...'
+      OnClick = miExportAllClick
+    end
+    object miSep2: TMenuItem
+      Caption = '-'
+    end
+    object miImport: TMenuItem
+      Caption = '&Import files...'
+      OnClick = btnImportClick
+    end
+    object miImportDir: TMenuItem
+      Caption = 'Import &directory...'
+      OnClick = btnImportDirClick
+    end
+    object miSep3: TMenuItem
+      Caption = '-'
+    end
+    object miNewFolder: TMenuItem
+      Caption = 'New &folder...'
+      OnClick = btnNewFolderClick
+    end
+    object miRename: TMenuItem
+      Caption = '&Rename...'
+      OnClick = btnRenameClick
+    end
+    object miDelete: TMenuItem
+      Caption = '&Delete'
+      OnClick = btnDeleteClick
+    end
+    object miSep4: TMenuItem
+      Caption = '-'
+    end
+    object miRefresh: TMenuItem
+      Caption = 'Refres&h'
+      OnClick = btnRefreshClick
+    end
+    object miInfo: TMenuItem
+      Caption = '&Info...'
+      OnClick = btnInfoClick
+    end
+  end
+  object odImport: TOpenDialog
+    Title = 'Import files'
+    Filter = 'All files (*.*)|*.*'
+    Options = [ofAllowMultiSelect, ofFileMustExist, ofEnableSizing]
+    Left = 196
+    Top = 88
+  end
+  object ddImport: TSelectDirectoryDialog
+    Title = 'Import directory'
+    Left = 244
+    Top = 88
+  end
+  object ddExport: TSelectDirectoryDialog
+    Title = 'Export directory to'
+    Left = 292
+    Top = 88
+  end
+  object sdExport: TSaveDialog
+    Title = 'Export file'
+    Options = [ofOverwritePrompt, ofEnableSizing]
+    Left = 340
+    Top = 88
   end
 end

@@ -1,0 +1,43 @@
+object fmInfo: TfmInfo
+  Left = 0
+  Height = 320
+  Top = 0
+  Width = 480
+  Caption = 'Info'
+  ClientHeight = 320
+  ClientWidth = 480
+  Position = poMainFormCenter
+  LCLVersion = '4.8.0.0'
+  object pnlBottom: TPanel
+    Left = 0
+    Height = 34
+    Top = 286
+    Width = 480
+    Align = alBottom
+    BevelOuter = bvNone
+    ClientHeight = 34
+    ClientWidth = 480
+    TabOrder = 1
+    object btnClose: TButton
+      Left = 396
+      Height = 25
+      Top = 4
+      Width = 80
+      Cancel = True
+      Caption = 'Close'
+      ModalResult = 1
+      TabOrder = 0
+    end
+  end
+  object Memo: TMemo
+    Left = 0
+    Height = 286
+    Top = 0
+    Width = 480
+    Align = alClient
+    ReadOnly = True
+    ScrollBars = ssBoth
+    TabOrder = 0
+    WordWrap = False
+  end
+end

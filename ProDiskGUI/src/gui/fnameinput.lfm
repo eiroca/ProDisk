@@ -1,0 +1,48 @@
+object fmNameInput: TfmNameInput
+  Left = 0
+  Height = 140
+  Top = 0
+  Width = 400
+  ActiveControl = edtName
+  BorderStyle = bsDialog
+  Caption = 'Name'
+  ClientHeight = 140
+  ClientWidth = 400
+  Position = poMainFormCenter
+  LCLVersion = '4.8.0.0'
+  object lblPrompt: TLabel
+    Left = 12
+    Height = 15
+    Top = 20
+    Width = 40
+    Caption = 'Name:'
+    FocusControl = edtName
+  end
+  object edtName: TEdit
+    Left = 12
+    Height = 23
+    Top = 40
+    Width = 376
+    TabOrder = 0
+  end
+  object btnOK: TButton
+    Left = 232
+    Height = 25
+    Top = 100
+    Width = 75
+    Caption = 'OK'
+    Default = True
+    TabOrder = 1
+    OnClick = btnOKClick
+  end
+  object btnCancel: TButton
+    Left = 313
+    Height = 25
+    Top = 100
+    Width = 75
+    Cancel = True
+    Caption = 'Cancel'
+    ModalResult = 2
+    TabOrder = 2
+  end
+end

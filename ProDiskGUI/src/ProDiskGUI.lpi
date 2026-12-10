@@ -50,6 +50,51 @@
         <UnitName Value="FVol"/>
       </Unit>
       <Unit>
+        <Filename Value="gui/fview.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="fmView"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+        <UnitName Value="FView"/>
+      </Unit>
+      <Unit>
+        <Filename Value="gui/finfo.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="fmInfo"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+        <UnitName Value="FInfo"/>
+      </Unit>
+      <Unit>
+        <Filename Value="gui/fnewimage.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="fmNewImage"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+        <UnitName Value="FNewImage"/>
+      </Unit>
+      <Unit>
+        <Filename Value="gui/fnameinput.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="fmNameInput"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+        <UnitName Value="FNameInput"/>
+      </Unit>
+      <Unit>
+        <Filename Value="gui/fsettings.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="fmSettings"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
+        <UnitName Value="FSettings"/>
+      </Unit>
+      <Unit>
+        <Filename Value="gui/uguiconfig.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="UGuiConfig"/>
+      </Unit>
+      <Unit>
         <Filename Value="lib/FileSys.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

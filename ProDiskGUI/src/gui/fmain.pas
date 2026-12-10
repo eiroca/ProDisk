@@ -25,7 +25,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus,
-  FAboutGPL, FVol, ProDos, ProDosFS;
+  FAboutGPL, FVol, FNewImage, FSettings, UGuiConfig, ProDosFS;
 
 type
 
@@ -37,6 +37,7 @@ type
     miAbout: TMenuItem;
     miNew: TMenuItem;
     miOpen: TMenuItem;
+    miSettings: TMenuItem;
     mMain: TMainMenu;
     N1: TMenuItem;
     N2: TMenuItem;
@@ -46,10 +47,9 @@ type
     procedure miAboutClick(Sender: TObject);
     procedure miNewClick(Sender: TObject);
     procedure miOpenClick(Sender: TObject);
+    procedure miSettingsClick(Sender: TObject);
   private
     procedure ShowVolume(AVol: TProDosVolume);
-  public
-
   public
 
   end;
@@ -70,6 +70,7 @@ end;
 
 procedure TfmMain.FormCreate(Sender: TObject);
 begin
+  LoadGuiConfig;
   Caption := Application.Title;
 end;
 
@@ -126,46 +127,19 @@ end;
 
 procedure TfmMain.miNewClick(Sender: TObject);
 var
-  Dlg: TSaveDialog;
+  Dlg: TfmNewImage;
   Vol: TProDosVolume;
-  Blocks: integer;
-  BlocksStr, VolName: string;
 begin
-  Dlg := TSaveDialog.Create(nil);
+  Dlg := TfmNewImage.Create(nil);
   try
-    Dlg.Title := 'New ProDOS image';
-    Dlg.Filter := 'ProDOS disk images|*.hdv;*.po|All files (*.*)|*.*';
-    Dlg.DefaultExt := 'hdv';
-    Dlg.Options := Dlg.Options + [ofOverwritePrompt, ofEnableSizing];
-    if not Dlg.Execute then begin
-      exit;
-    end;
-    BlocksStr := '280';
-    if not InputQuery('New image', 'Number of 512-byte blocks (280=140K, 1600=800K):', BlocksStr) then begin
-      exit;
-    end;
-    if not TryStrToInt(BlocksStr, Blocks) then begin
-      MessageDlg('New image', 'Invalid number of blocks: ' + BlocksStr,
-        mtError, [mbOK], 0);
-      exit;
-    end;
-    VolName := 'NEWDISK';
-    if InputQuery('New image', 'Volume name:', VolName) then begin
-      VolName := UpperCase(Trim(VolName));
-    end
-    else begin
-      VolName := 'NEWDISK';
-    end;
-    if not ValidName(VolName) then begin
-      MessageDlg('New image', 'Invalid ProDOS volume name: ' + VolName,
-        mtError, [mbOK], 0);
+    if Dlg.ShowModal <> mrOk then begin
       exit;
     end;
     Vol := TProDosVolume.Create;
     try
-      Vol.FilePath := Dlg.FileName;
-      Vol.Init(Blocks);
-      Vol.Header.Rename(VolName);
+      Vol.FilePath := Dlg.ImageFile;
+      Vol.Init(Dlg.Blocks);
+      Vol.Header.Rename(Dlg.VolumeName);
       Vol.Close;
       Vol.Open;
     except
@@ -180,6 +154,25 @@ begin
       end;
     end;
     ShowVolume(Vol);
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TfmMain.miSettingsClick(Sender: TObject);
+var
+  Dlg: TfmSettings;
+  i: integer;
+begin
+  Dlg := TfmSettings.Create(nil);
+  try
+    if Dlg.ShowModal = mrOk then begin
+      for i := 0 to Screen.FormCount - 1 do begin
+        if Screen.Forms[i] is TfmVol then begin
+          TfmVol(Screen.Forms[i]).RefreshColors;
+        end;
+      end;
+    end;
   finally
     Dlg.Free;
   end;
