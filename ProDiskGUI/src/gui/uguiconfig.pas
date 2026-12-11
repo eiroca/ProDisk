@@ -61,9 +61,8 @@ begin
   end;
   Ini := TIniFile.Create(GuiConfigFile);
   try
-    DirectoryColor := TColor(Ini.ReadInteger('Colors', 'Directory',
-      Integer(DirectoryColor)));
-    FileColor := TColor(Ini.ReadInteger('Colors', 'File', Integer(FileColor)));
+    DirectoryColor := TColor(Ini.ReadInteger('Colors', 'Directory', integer(DirectoryColor)));
+    FileColor := TColor(Ini.ReadInteger('Colors', 'File', integer(FileColor)));
   finally
     Ini.Free;
   end;
@@ -76,8 +75,8 @@ begin
   ForceDirectories(ExtractFileDir(GuiConfigFile));
   Ini := TIniFile.Create(GuiConfigFile);
   try
-    Ini.WriteInteger('Colors', 'Directory', Integer(DirectoryColor));
-    Ini.WriteInteger('Colors', 'File', Integer(FileColor));
+    Ini.WriteInteger('Colors', 'Directory', integer(DirectoryColor));
+    Ini.WriteInteger('Colors', 'File', integer(FileColor));
   finally
     Ini.Free;
   end;

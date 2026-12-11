@@ -34,19 +34,29 @@ type
     btnBrowse: TButton;
     btnCancel: TButton;
     btnOK: TButton;
+    cbSize: TComboBox;
     edtBlocks: TEdit;
     edtFile: TEdit;
     edtVolume: TEdit;
     lblBlocks: TLabel;
     lblFile: TLabel;
+    lblSize: TLabel;
     lblVolume: TLabel;
     sdImage: TSaveDialog;
     procedure btnBrowseClick(Sender: TObject);
     procedure btnOKClick(Sender: TObject);
+    procedure cbSizeChange(Sender: TObject);
+    procedure edtBlocksChange(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
   private
+    FUpdating: boolean;
     function GetBlocks: integer;
     function GetImageFile: string;
     function GetVolumeName: string;
+    function IndexOfBlocks(BlkCount: integer): integer;
+    procedure SyncSizeCombo;
+    procedure UpdateSizeLabel;
+    function FormatDiskSize(BlkCount: integer): string;
   public
     property ImageFile: string read GetImageFile;
     property Blocks: integer read GetBlocks;
@@ -60,7 +70,12 @@ implementation
 
 {$R *.lfm}
 
-{ TfmNewImage }
+const
+  MinImageBlocks = 1;
+  MaxImageBlocks = 65536;
+  ImageSizeBlocks: array of integer = (280, 1600, 65536);
+
+  { TfmNewImage }
 
 procedure TfmNewImage.btnBrowseClick(Sender: TObject);
 begin
@@ -68,6 +83,26 @@ begin
   if sdImage.Execute then begin
     edtFile.Text := sdImage.FileName;
   end;
+end;
+
+procedure TfmNewImage.cbSizeChange(Sender: TObject);
+var
+  Idx: integer;
+begin
+  if FUpdating then begin
+    exit;
+  end;
+  Idx := cbSize.ItemIndex;
+  if (Idx < Low(ImageSizeBlocks)) or (Idx > High(ImageSizeBlocks)) then begin
+    exit;
+  end;
+  FUpdating := True;
+  try
+    edtBlocks.Text := IntToStr(ImageSizeBlocks[Idx]);
+  finally
+    FUpdating := False;
+  end;
+  UpdateSizeLabel;
 end;
 
 procedure TfmNewImage.btnOKClick(Sender: TObject);
@@ -81,20 +116,86 @@ begin
     edtFile.SetFocus;
     exit;
   end;
-  if not TryStrToInt(Trim(edtBlocks.Text), BlkCount) or (BlkCount <= 0) or (BlkCount > $FFFF) then begin
-    MessageDlg('New image', 'Invalid number of blocks: ' + edtBlocks.Text,
-      mtError, [mbOK], 0);
+  if not TryStrToInt(Trim(edtBlocks.Text), BlkCount) or (BlkCount < MinImageBlocks) or (BlkCount > MaxImageBlocks) then begin
+    MessageDlg('New image', 'Invalid number of blocks: ' + edtBlocks.Text, mtError, [mbOK], 0);
     edtBlocks.SetFocus;
     exit;
   end;
   VolName := UpperCase(Trim(edtVolume.Text));
   if not ValidName(VolName) then begin
-    MessageDlg('New image', 'Invalid ProDOS volume name: ' + VolName,
-      mtError, [mbOK], 0);
+    MessageDlg('New image', 'Invalid ProDOS volume name: ' + VolName, mtError, [mbOK], 0);
     edtVolume.SetFocus;
     exit;
   end;
   ModalResult := mrOk;
+end;
+
+procedure TfmNewImage.edtBlocksChange(Sender: TObject);
+begin
+  UpdateSizeLabel;
+  if FUpdating then begin
+    exit;
+  end;
+  FUpdating := True;
+  try
+    SyncSizeCombo;
+  finally
+    FUpdating := False;
+  end;
+end;
+
+procedure TfmNewImage.FormCreate(Sender: TObject);
+var
+  i: integer;
+begin
+  cbSize.Items.Clear;
+  for i := Low(ImageSizeBlocks) to High(ImageSizeBlocks) do begin
+    cbSize.Items.add(FormatDiskSize(ImageSizeBlocks[i]));
+  end;
+  UpdateSizeLabel;
+  SyncSizeCombo;
+end;
+
+procedure TfmNewImage.SyncSizeCombo;
+begin
+  cbSize.ItemIndex := IndexOfBlocks(GetBlocks);
+end;
+
+function TfmNewImage.IndexOfBlocks(BlkCount: integer): integer;
+var
+  i: integer;
+begin
+  for i := Low(ImageSizeBlocks) to High(ImageSizeBlocks) do begin
+    if ImageSizeBlocks[i] = BlkCount then begin
+      Result := i;
+      exit;
+    end;
+  end;
+  Result := -1;
+end;
+
+function TfmNewImage.FormatDiskSize(BlkCount: integer): string;
+var
+  SizeKiB: double;
+begin
+  SizeKiB := BlkCount * 512 / 1024;
+  if SizeKiB >= 1024 then begin
+    Result := FormatFloat('0.#', SizeKiB / 1024) + ' MiB';
+  end
+  else begin
+    Result := FormatFloat('0.#', SizeKiB) + ' KiB';
+  end;
+end;
+
+procedure TfmNewImage.UpdateSizeLabel;
+var
+  BlkCount: integer;
+begin
+  if not TryStrToInt(Trim(edtBlocks.Text), BlkCount) or (BlkCount < MinImageBlocks) then begin
+    lblSize.Caption := '';
+    exit;
+  end;
+  lblSize.Caption := FormatDiskSize(BlkCount);
 end;
 
 function TfmNewImage.GetBlocks: integer;

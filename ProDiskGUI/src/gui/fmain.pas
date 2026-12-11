@@ -129,19 +129,25 @@ procedure TfmMain.miNewClick(Sender: TObject);
 var
   Dlg: TfmNewImage;
   Vol: TProDosVolume;
+  size: integer;
 begin
   Dlg := TfmNewImage.Create(nil);
   try
     if Dlg.ShowModal <> mrOk then begin
       exit;
     end;
+    (* ProDOS stores the block count in 16 bits: 0..65535, where $FFFF means
+       65536 (32 MiB).  TProDosVolume.Init handles that translation. *)
     Vol := TProDosVolume.Create;
     try
-      Vol.FilePath := Dlg.ImageFile;
-      Vol.Init(Dlg.Blocks);
-      Vol.Header.Rename(Dlg.VolumeName);
-      Vol.Close;
-      Vol.Open;
+      size := Dlg.Blocks - 1;
+      if (size >= 0) and (size <= $FFFF) then begin
+        Vol.FilePath := Dlg.ImageFile;
+        Vol.Init(size);
+        Vol.Header.Rename(Dlg.VolumeName);
+        Vol.Close;
+        Vol.Open;
+      end;
     except
       on E: Exception do begin
         try

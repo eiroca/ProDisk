@@ -43,14 +43,14 @@ type
     Volume: TProDosVolume;
     VBMBlk: integer;
     Size: integer;
-    TotalBlk: integer;
+    FTotalBlocks: integer;
     FreeBlk: integer;
     FirstFreeBlk: integer;
     Map: array[0..8191] of uint8;
     Changed: boolean;
   public
     property BitmapBlock: integer read VBMBlk;
-    property TotalBlocks: integer read TotalBlk;
+    property TotalBlocks: integer read FTotalBlocks;
     property FreeBlocks: integer read FreeBlk;
   protected
     function SeekBitBlock(Blk: uint16; var Pos: uint16; var Msk: uint8): boolean;
@@ -186,8 +186,8 @@ constructor TVBM.Create(aVolume: TProDosVolume; loadIt: boolean);
 begin
   Volume := aVolume;
   VBMBlk := Volume.Header.Info.VBMBlk;
-  TotalBlk := Volume.Header.Info.TotalBlk;
-  Size := (TotalBlk + (BlockSize * 8) - 1) div (BlockSize * 8);
+  FTotalBlocks := Volume.Header.Info.TotalBlk + 1;
+  Size := (TotalBlocks + (BlockSize * 8) - 1) div (BlockSize * 8);
   if (loadIt) then begin
     Load;
   end;
@@ -199,8 +199,8 @@ var
 begin
   FillChar(Map, SizeOf(Map), 0);
   FirstFreeBlk := VBMBlk + Size;
-  FreeBlk := TotalBlk - FirstFreeBlk;
-  for i := FirstFreeBlk to TotalBlk - 1 do begin
+  FreeBlk := FTotalBlocks - FirstFreeBlk;
+  for i := FirstFreeBlk to FTotalBlocks - 1 do begin
     Map[i shr 3] := Map[i shr 3] or BitMask[i and $07];
   end;
   Changed := True;
@@ -209,7 +209,7 @@ end;
 procedure TVBM.Load;
 var
   Block: TBlock;
-  i, j: integer;
+  i: integer;
   Blk: longint;
   Pos: integer;
 begin
@@ -223,7 +223,7 @@ begin
   end;
   Blk := 0;
   Pos := 0;
-  for i := 0 to TotalBlk - 1 do begin
+  for i := 0 to FTotalBlocks - 1 do begin
     if (Map[Blk] and BitMask[Pos]) <> 0 then begin
       Inc(FreeBlk);
       if (FirstFreeBlk = 0) then begin
@@ -307,10 +307,10 @@ function TVBM.GetFreeBlock: uint16;
 var
   i: uint16;
 begin
-  if TotalBlk = 0 then begin
+  if FTotalBlocks = 0 then begin
     raise EFSNoFreeBlk.Create('');
   end;
-  for i := FirstFreeBlk to TotalBlk - 1 do begin
+  for i := FirstFreeBlk to FTotalBlocks - 1 do begin
     if IsFreeBlock(i) then begin
       FirstFreeBlk := i;
       GetFreeBlock := i;
@@ -331,17 +331,18 @@ procedure TProDosVolume.Init(NumBlk: integer);
 var
   Buf: TBlock;
   Dir: TDirBlock absolute Buf;
-  i, VBMSize: integer;
+  size, i, VBMSize: integer;
   Nam: string;
 begin
   CheckActive(False);
   if FilePath = '' then begin
     raise EFSVolError.Create('Volume file name not set');
   end;
-  VBMSize := (NumBlk + (BlockSize * 8) - 1) div (BlockSize * 8);
-  if (NumBlk > $FFFF) or (NumBlk < VBMBlock + VBMSize + 1) then begin
+  if (NumBlk < 0) or (NumBlk > $FFFF) then begin
     raise EFSVolError.Create('Invalid number of blocks');
   end;
+  size := (NumBlk + 1);
+  VBMSize := (size + (BlockSize * 8) - 1) div (BlockSize * 8);
   if (FVBM <> nil) or (FInfo <> nil) then begin
     if FVBM <> nil then begin
       FVBM.Free;
@@ -358,7 +359,7 @@ begin
   Rewrite(FFile, 1);
   (* zero the whole volume *)
   FillChar(Buf, SizeOf(Buf), 0);
-  for i := 0 to NumBlk - 1 do begin
+  for i := 0 to NumBlk do begin
     WriteBlock(i, Buf);
   end;
   (* build the volume directory header *)

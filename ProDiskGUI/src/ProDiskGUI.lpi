@@ -92,7 +92,7 @@
       <Unit>
         <Filename Value="gui/uguiconfig.pas"/>
         <IsPartOfProject Value="True"/>
-        <UnitName Value="UGuiConfig"/>
+        <UnitName Value="uGuiConfig"/>
       </Unit>
       <Unit>
         <Filename Value="lib/FileSys.pas"/>

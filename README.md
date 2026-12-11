@@ -29,11 +29,27 @@ Build each project with `lazbuild`:
 ```sh
 lazbuild ProDisk/src/ProDisk.lpi        # CLI -> ProDisk/target/ProDisk
 lazbuild ProDiskGUI/src/ProDiskGUI.lpi  # GUI -> ProDiskGUI/target/ProDiskGUI
+lazbuild tests/ProDiskTests.lpi         # tests -> tests/target/ProDiskTests
 ```
 
 `ProDisk.lpg` is a Lazarus project group and cannot be built directly by
 `lazbuild`. Compiled units and binaries are written to each project's `target/`
 directory, which is not tracked by Git.
+
+## Tests
+
+The FPCUnit suite in `tests/` covers the non-GUI units only (no forms, no LCL).
+It exercises name/date/kind helpers, volume creation and reopening, directory
+listing (including empty directories), file read/write/seek, tree files,
+import/export, rename/delete, free-block accounting, the 65536-block maximum,
+and interoperability with the CLI's `uProDos` unit.
+
+```sh
+lazbuild tests/ProDiskTests.lpi
+tests/target/ProDiskTests
+```
+
+The runner prints a per-test summary and exits non-zero if any test fails.
 
 ## CLI usage
 
@@ -51,8 +67,8 @@ case-insensitive:
 | `open <image[.hdv]>` | Open a ProDOS image (`.hdv` is appended if needed). |
 | `close` | Close the current image. |
 | `dir`, `cat`, `ls`, `catalog` | List the current ProDOS directory. |
-| `cd <dir>`, `cd ..`, `cd /` | Change the ProDOS directory. |
-| `prefix [<name> \| .. \| /]` | Show or change the ProDOS prefix. |
+| `cd <dir> \| .. \| /` | Change the ProDOS directory. |
+| `prefix [<dir> \| .. \| /]` | Show or change the ProDOS prefix. |
 | `stat` | Show volume bitmap statistics. |
 | `import <file-or-pattern>` | Import one or more files from the host filesystem. |
 | `export <prodos-file> [host-file]` | Export a ProDOS file. |
@@ -88,17 +104,25 @@ and a volume browser (`TfmVol`).
 ### Main window (`gui/fmain.pas`)
 
 Menu **File**: *Open…* (open an `.hdv`, `.po` or `.2mg` image),
-*New image…* (create a new ProDOS image: file, block count and volume name),
-*Settings…* (directory/file colors, persisted to `ProDiskGUI.ini`), *About*
-(GPL notice) and *Exit*.
+*New image…* (create a new ProDOS image: file, block count/volume size and
+volume name), *Settings…* (directory/file colors, persisted to
+`ProDiskGUI.ini`), *About* (GPL notice) and *Exit*.
+
+The **New image** dialog accepts 1–65536 blocks (512 bytes each). **Max blocks**
+fills in 65536 (32 MiB), and a label next to the block count shows the resulting
+size in KiB or MiB. ProDOS stores the block count in a 16-bit field where `$FFFF`
+denotes 65536 blocks.
 
 ### Volume browser (`gui/fvol.pas`)
 
 Shows the current ProDOS directory in a `TListView` with columns Name, Type,
-Access, Size, Blocks and Modified. Buttons/menu items: **Up**, **Refresh**,
+Access, Size, Blocks, Created, Modified and Aux. **Aux** is shown as a
+four-digit hexadecimal value for files. Empty directories still display the
+`..` row so the parent can be reached. Buttons/menu items: **Up**, **Refresh**,
 **New folder…**, **Rename…**, **Delete**, **Info…**, **View…**,
 **Import files…**, **Import directory…**, **Export selected…** and
 **Export all…**.
+
 
 ## License
 

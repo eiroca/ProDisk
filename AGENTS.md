@@ -4,13 +4,16 @@ ProDisk reads/writes Apple II ProDOS hard-disk images (`.hdv`). The repo contain
 
 ## Build and verify
 
-There are no tests, CI, lint, or formatter configs. Compilation is the verification step.
+There is no CI, lint or formatter config. Compilation and the FPCUnit suite are the verification steps.
 
 ```sh
 lazbuild ProDisk/src/ProDisk.lpi       # CLI  -> ProDisk/target/ProDisk
 lazbuild ProDiskGUI/src/ProDiskGUI.lpi # GUI  -> ProDiskGUI/target/ProDiskGUI
+lazbuild tests/ProDiskTests.lpi        # tests -> tests/target/ProDiskTests
+tests/target/ProDiskTests
 ```
 
+- The tests cover only non-GUI units (`ProDos`, `ProDosFS`, `FileSys`, and CLI `uProDos`). Do not add form/LCL tests to that project.
 - `lazbuild ProDisk.lpg` fails: Lazarus project groups are not buildable by `lazbuild`. Build each `.lpi` instead.
 - Object files go to `<project>/target/$(TargetCPU)-$(TargetOS)`; `**/target` is ignored.
 - Requires Lazarus/FPC with LCL (both projects list `LCL`).

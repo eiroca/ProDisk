@@ -10,6 +10,7 @@ object fmNewImage: TfmNewImage
   ClientWidth = 500
   Position = poMainFormCenter
   LCLVersion = '4.8.0.0'
+  OnCreate = FormCreate
   object lblFile: TLabel
     Left = 12
     Height = 19
@@ -57,13 +58,36 @@ object fmNewImage: TfmNewImage
     Width = 100
     TabOrder = 2
     Text = '280'
+    OnChange = edtBlocksChange
+  end
+  object cbSize: TComboBox
+    Left = 228
+    Height = 31
+    Top = 56
+    Width = 130
+    ItemHeight = 0
+    Items.Strings = (
+      '140 KiB'
+      '800 KiB'
+      '32 MiB'
+    )
+    Style = csDropDownList
+    TabOrder = 3
+    OnChange = cbSizeChange
+  end
+  object lblSize: TLabel
+    Left = 370
+    Height = 19
+    Top = 62
+    Width = 52
+    Caption = '140 KiB'
   end
   object edtVolume: TEdit
     Left = 120
     Height = 36
     Top = 96
     Width = 160
-    TabOrder = 3
+    TabOrder = 4
     Text = 'NEWDISK'
   end
   object btnOK: TButton
@@ -72,7 +96,7 @@ object fmNewImage: TfmNewImage
     Top = 150
     Width = 75
     Caption = 'OK'
-    TabOrder = 4
+    TabOrder = 5
     OnClick = btnOKClick
   end
   object btnCancel: TButton
@@ -82,7 +106,7 @@ object fmNewImage: TfmNewImage
     Width = 75
     Caption = 'Cancel'
     ModalResult = 2
-    TabOrder = 5
+    TabOrder = 6
   end
   object sdImage: TSaveDialog
     DefaultExt = '.hdv'

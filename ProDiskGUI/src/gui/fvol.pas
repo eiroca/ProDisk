@@ -77,8 +77,8 @@ type
     procedure btnViewClick(Sender: TObject);
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure FormDestroy(Sender: TObject);
-    procedure lvDirCustomDrawItem(Sender: TCustomListView; Item: TListItem;
-      State: TCustomDrawState; var DefaultDraw: Boolean);
+    procedure lvDirCustomDrawItem(Sender: TCustomListView; Item: TListItem; State: TCustomDrawState;
+      var DefaultDraw: boolean);
     procedure lvDirDblClick(Sender: TObject);
     procedure lvDirKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
     procedure miExportAllClick(Sender: TObject);
@@ -106,7 +106,7 @@ implementation
 uses
   FView, FInfo, FNameInput, UGuiConfig;
 
-{$R *.lfm}
+  {$R *.lfm}
 
 function AccessText(Access: byte): string;
 begin
@@ -146,10 +146,18 @@ end;
 function ItemAccess(Itm: PProDosItem): byte;
 begin
   case (Itm^.KndLen and $F0) shr 4 of
-    $F: Result := PProDosVolItem(Itm)^.Access;
-    $E: Result := PProDosDirItem(Itm)^.Access;
-    $D, 1..3: Result := PProDosFileItem(Itm)^.Access;
-    else Result := 0;
+    $F: begin
+      Result := PProDosVolItem(Itm)^.Access;
+    end;
+    $E: begin
+      Result := PProDosDirItem(Itm)^.Access;
+    end;
+    $D, 1..3: begin
+      Result := PProDosFileItem(Itm)^.Access;
+    end;
+    else begin
+      Result := 0;
+    end;
   end;
 end;
 
@@ -175,6 +183,8 @@ begin
       Li.SubItems.Add('');
       Li.SubItems.Add('');
       Li.SubItems.Add(FormatProdosDate(PProDosVolItem(Itm)^.CreaDate));
+      Li.SubItems.Add('');
+      Li.SubItems.Add('');
     end;
     $E: begin
       Li.Caption := '..';
@@ -183,6 +193,8 @@ begin
       Li.SubItems.Add('');
       Li.SubItems.Add('');
       Li.SubItems.Add(FormatProdosDate(PProDosDirItem(Itm)^.CreaDate));
+      Li.SubItems.Add('');
+      Li.SubItems.Add('');
     end;
     $D: begin
       Li.Caption := ItemName;
@@ -190,7 +202,9 @@ begin
       Li.SubItems.Add(AccessText(ItemAccess(Itm)));
       Li.SubItems.Add(IntToStr(ProDosFileSizeOf(PProDosFileItem(Itm))));
       Li.SubItems.Add(IntToStr(PProDosFileItem(Itm)^.SizBlk));
-      Li.SubItems.Add(FormatProdosDate(PProDosFileItem(Itm)^.ModiDate));
+      Li.SubItems.Add(FormatProdosDate(PProDosFileItem(Itm)^.CreaDate));
+      Li.SubItems.Add('');
+      Li.SubItems.Add('');
       Li.Data := Pointer(PtrUInt(PProDosFileItem(Itm)^.PosBlk));
       Result := True;
     end;
@@ -200,12 +214,16 @@ begin
       Li.SubItems.Add(AccessText(ItemAccess(Itm)));
       Li.SubItems.Add(IntToStr(ProDosFileSizeOf(PProDosFileItem(Itm))));
       Li.SubItems.Add(IntToStr(PProDosFileItem(Itm)^.SizBlk));
+      Li.SubItems.Add(FormatProdosDate(PProDosFileItem(Itm)^.CreaDate));
       Li.SubItems.Add(FormatProdosDate(PProDosFileItem(Itm)^.ModiDate));
+      Li.SubItems.Add(Format('$%.4x', [PProDosFileItem(Itm)^.AuxBit]));
       Result := True;
     end;
     else begin
       Li.Caption := ItemName;
       Li.SubItems.Add(Format('$%.2x', [Kind]));
+      Li.SubItems.Add('');
+      Li.SubItems.Add('');
       Li.SubItems.Add('');
       Li.SubItems.Add('');
       Li.SubItems.Add('');
@@ -221,8 +239,8 @@ begin
   end;
 end;
 
-procedure TfmVol.lvDirCustomDrawItem(Sender: TCustomListView;
-  Item: TListItem; State: TCustomDrawState; var DefaultDraw: Boolean);
+procedure TfmVol.lvDirCustomDrawItem(Sender: TCustomListView; Item: TListItem; State: TCustomDrawState;
+  var DefaultDraw: boolean);
 var
   R: TRect;
   Txt, KindText: string;
@@ -294,6 +312,7 @@ var
   Pos, Blk, Nxt: word;
   Count, Entries: integer;
   Kind: byte;
+  First: boolean;
 begin
   lvDir.Items.BeginUpdate;
   try
@@ -306,10 +325,13 @@ begin
     try
       Count := 0;
       Entries := 0;
+      First := True;
       Blk := Dir.DirBlk;
       Pos := 4;
       FVolume.ReadBlock(Blk, Buf);
-      while (Dir.Info.ItmLen > 0) and (Count < Dir.Info.NumItem) do begin
+      (* The first entry of a directory block is its header.  It is not
+         included in NumItem, so it must also be shown for empty directories. *)
+      while (Dir.Info.ItmLen > 0) and (First or (Count < Dir.Info.NumItem)) do begin
         if Pos + Dir.Info.ItmLen > BlockSize then begin
           Nxt := PProDosChain(@Buf)^.NxtBlk;
           if Nxt = 0 then begin
@@ -320,6 +342,7 @@ begin
           FVolume.ReadBlock(Blk, Buf);
         end;
         Itm := @Buf.raw[Pos];
+        First := False;
         Kind := (Itm^.KndLen and $F0) shr 4;
         if (Kind = $E) or (Kind = $F) then begin
           AddEntry(Itm);
@@ -334,7 +357,7 @@ begin
       end;
       sbStatus.Panels[0].Text := CurrentPath;
       sbStatus.Panels[1].Text := Format('%d item(s)', [Entries]);
-      sbStatus.Panels[2].Text := Format('%d blocks', [FVolume.Header.Info.TotalBlk]);
+      sbStatus.Panels[2].Text := Format('%d blocks', [FVolume.VBM.TotalBlocks]);
       sbStatus.Panels[3].Text := Format('%d free', [FVolume.VBM.FreeBlocks]);
     finally
       Dir.Free;
