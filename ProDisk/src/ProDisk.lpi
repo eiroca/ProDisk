@@ -46,12 +46,12 @@
   <CompilerOptions>
     <Version Value="11"/>
     <Target>
-      <Filename Value="../target/ProDisk"/>
+      <Filename Value="../target/$(TargetCPU)-$(TargetOS)/$NameOnly($(ProjFile))"/>
     </Target>
     <SearchPaths>
       <IncludeFiles Value="lib;$(ProjOutDir)"/>
       <OtherUnitFiles Value="lib"/>
-      <UnitOutputDirectory Value="../target/$(TargetCPU)-$(TargetOS)"/>
+      <UnitOutputDirectory Value="../target/$(TargetCPU)-$(TargetOS)/lib"/>
     </SearchPaths>
     <Parsing>
       <SyntaxOptions>

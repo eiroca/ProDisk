@@ -3,6 +3,11 @@
   <ProjectOptions>
     <Version Value="12"/>
     <General>
+      <Flags>
+        <MainUnitHasCreateFormStatements Value="False"/>
+        <MainUnitHasTitleStatement Value="False"/>
+        <MainUnitHasScaledStatement Value="False"/>
+      </Flags>
       <SessionStorage Value="InProjectDir"/>
       <Title Value="ProDiskTests"/>
       <UseAppBundle Value="False"/>
@@ -24,15 +29,15 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="TestProDos.pas"/>
+        <Filename Value="lib/TestCliProDos.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="TestProDosFS.pas"/>
+        <Filename Value="lib/TestProDos.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="TestCliProDos.pas"/>
+        <Filename Value="lib/TestProDosFS.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
     </Units>
@@ -40,12 +45,12 @@
   <CompilerOptions>
     <Version Value="11"/>
     <Target>
-      <Filename Value="target/ProDiskTests"/>
+      <Filename Value="../target/$(TargetCPU)-$(TargetOS)/$NameOnly($(ProjFile))"/>
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="../ProDiskGUI/src/lib;../ProDisk/src/lib"/>
-      <UnitOutputDirectory Value="target/$(TargetCPU)-$(TargetOS)"/>
+      <OtherUnitFiles Value="../../ProDiskGUI/src/lib;../../ProDisk/src/lib;lib"/>
+      <UnitOutputDirectory Value="../target/$(TargetCPU)-$(TargetOS)/lib/"/>
     </SearchPaths>
     <Linking>
       <Debugging>
