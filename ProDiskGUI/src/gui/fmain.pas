@@ -175,7 +175,7 @@ begin
     if Dlg.ShowModal = mrOk then begin
       for i := 0 to Screen.FormCount - 1 do begin
         if Screen.Forms[i] is TfmVol then begin
-          TfmVol(Screen.Forms[i]).RefreshColors;
+          TfmVol(Screen.Forms[i]).ApplySettings;
         end;
       end;
     end;

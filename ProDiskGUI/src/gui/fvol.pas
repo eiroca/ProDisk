@@ -79,6 +79,7 @@ type
     procedure FormDestroy(Sender: TObject);
     procedure lvDirCustomDrawItem(Sender: TCustomListView; Item: TListItem; State: TCustomDrawState;
       var DefaultDraw: boolean);
+    procedure lvDirCompare(Sender: TObject; Item1, Item2: TListItem; Data: integer; var Compare: integer);
     procedure lvDirDblClick(Sender: TObject);
     procedure lvDirKeyDown(Sender: TObject; var Key: word; Shift: TShiftState);
     procedure miExportAllClick(Sender: TObject);
@@ -97,7 +98,7 @@ type
     procedure ShowInfo(const ATitle, AText: string);
     procedure ShowVolumeInfo;
   public
-    procedure RefreshColors;
+    procedure ApplySettings;
     procedure SetVolume(AVolume: TProDosVolume);
   end;
 
@@ -161,6 +162,37 @@ begin
   end;
 end;
 
+function ItemColumnText(Item: TListItem; Column: integer): string;
+begin
+  if Column = 0 then begin
+    Result := Item.Caption;
+  end
+  else if (Column - 1) < Item.SubItems.Count then begin
+    Result := Item.SubItems[Column - 1];
+  end
+  else begin
+    Result := '';
+  end;
+end;
+
+function ItemSortRank(Item: TListItem): integer;
+begin
+  Result := 2;
+  if Item.SubItems.Count > 0 then begin
+    if Item.SubItems[0] = 'Volume' then begin
+      Result := 0;
+    end
+    else if Item.SubItems[0] = 'Up' then begin
+      Result := 1;
+    end;
+  end;
+end;
+
+function ItemColumnValue(Item: TListItem; Column: integer): int64;
+begin
+  Result := StrToInt64Def(ItemColumnText(Item, Column), 0);
+end;
+
 function TfmVol.AddEntry(Itm: PProDosItem): boolean;
 var
   Li: TListItem;
@@ -210,7 +242,7 @@ begin
     end;
     1..3: begin
       Li.Caption := ItemName;
-      Li.SubItems.Add(Knd2Ext(PProDosFileItem(Itm)^.Kind));
+      Li.SubItems.Add(Knd2TypeText(PProDosFileItem(Itm)^.Kind));
       Li.SubItems.Add(AccessText(ItemAccess(Itm)));
       Li.SubItems.Add(IntToStr(ProDosFileSizeOf(PProDosFileItem(Itm))));
       Li.SubItems.Add(IntToStr(PProDosFileItem(Itm)^.SizBlk));
@@ -232,10 +264,59 @@ begin
   end;
 end;
 
-procedure TfmVol.RefreshColors;
+procedure TfmVol.ApplySettings;
 begin
+  if FVolume <> nil then begin
+    try
+      Reload;
+    except
+    end;
+  end;
   if lvDir <> nil then begin
     lvDir.Invalidate;
+  end;
+end;
+
+procedure TfmVol.lvDirCompare(Sender: TObject; Item1, Item2: TListItem; Data: integer; var Compare: integer);
+var
+  Col, Rank1, Rank2: integer;
+  S1, S2: string;
+  N1, N2: int64;
+begin
+  Compare := 0;
+  if (Item1 = nil) or (Item2 = nil) then begin
+    exit;
+  end;
+  Rank1 := ItemSortRank(Item1);
+  Rank2 := ItemSortRank(Item2);
+  if Rank1 <> Rank2 then begin
+    Compare := Rank1 - Rank2;
+    exit;
+  end;
+  if Rank1 < 2 then begin
+    exit;
+  end;
+  Col := lvDir.SortColumn;
+  if Col < 0 then begin
+    exit;
+  end;
+  if (Col = 3) or (Col = 4) or (Col = 7) then begin
+    N1 := ItemColumnValue(Item1, Col);
+    N2 := ItemColumnValue(Item2, Col);
+    if N1 < N2 then begin
+      Compare := -1;
+    end
+    else if N1 > N2 then begin
+      Compare := 1;
+    end;
+  end
+  else begin
+    S1 := ItemColumnText(Item1, Col);
+    S2 := ItemColumnText(Item2, Col);
+    Compare := AnsiCompareText(S1, S2);
+  end;
+  if lvDir.SortDirection = sdDescending then begin
+    Compare := -Compare;
   end;
 end;
 
@@ -364,6 +445,9 @@ begin
     end;
   finally
     lvDir.Items.EndUpdate;
+  end;
+  if lvDir.SortColumn >= 0 then begin
+    lvDir.Sort;
   end;
 end;
 
@@ -776,11 +860,12 @@ begin
     Kind := (Itm.KndLen and $F0) shr 4;
     if (Kind >= 1) and (Kind <= 3) then begin
       with PProDosFileItem(@Itm)^ do begin
-        S := Format('Name: %s' + LineEnding + 'Type: %s' + LineEnding + 'Size: %d bytes' +
-          LineEnding + 'Blocks: %d' + LineEnding + 'Created: %s' + LineEnding + 'Modified: %s' +
-          LineEnding + 'Access: $%.2x' + LineEnding + 'Auxiliary: $%.4x', [ProDos.GetName(@Itm),
-          Knd2Ext(PProDosFileItem(@Itm)^.Kind), ProDosFileSizeOf(@Itm), SizBlk, FormatProdosDate(CreaDate),
-          FormatProdosDate(ModiDate), Access, AuxBit]);
+        S := Format('Name: %s' + LineEnding + 'Type: %s' + LineEnding + 'Description: %s' +
+          LineEnding + 'Mode: %s' + LineEnding + 'Size: %d bytes' + LineEnding + 'Blocks: %d' +
+          LineEnding + 'Created: %s' + LineEnding + 'Modified: %s' + LineEnding + 'Access: $%.2x' +
+          LineEnding + 'Auxiliary: $%.4x', [ProDos.GetName(@Itm), Knd2TypeText(PProDosFileItem(@Itm)^.Kind),
+          Knd2Description(PProDosFileItem(@Itm)^.Kind), Knd2Mode(PProDosFileItem(@Itm)^.Kind),
+          ProDosFileSizeOf(@Itm), SizBlk, FormatProdosDate(CreaDate), FormatProdosDate(ModiDate), Access, AuxBit]);
       end;
     end
     else if Kind = $D then begin

@@ -25,7 +25,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls,
-  UGuiConfig;
+  UGuiConfig, ProDos;
 
 type
 
@@ -37,14 +37,20 @@ type
     btnOK: TButton;
     cbDirColor: TColorButton;
     cbFileColor: TColorButton;
+    cbPlatform: TComboBox;
+    cbTypeDisplay: TComboBox;
+    cbTypeExport: TComboBox;
     lblDirColor: TLabel;
     lblFileColor: TLabel;
     lblNote: TLabel;
+    lblPlatform: TLabel;
+    lblTypeDisplay: TLabel;
+    lblTypeExport: TLabel;
     procedure btnDefaultsClick(Sender: TObject);
     procedure btnOKClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
   private
-    procedure LoadColors;
+    procedure LoadSettings;
   public
   end;
 
@@ -59,25 +65,48 @@ implementation
 
 procedure TfmSettings.FormCreate(Sender: TObject);
 begin
-  LoadColors;
+  LoadSettings;
 end;
 
-procedure TfmSettings.LoadColors;
+procedure TfmSettings.LoadSettings;
 begin
   cbDirColor.ButtonColor := DirectoryColor;
   cbFileColor.ButtonColor := FileColor;
+  cbPlatform.ItemIndex := Ord(ProDosPlatform);
+  cbTypeDisplay.ItemIndex := Ord(ProDosTypeDisplay);
+  cbTypeExport.ItemIndex := Ord(ProDosTypeExport);
 end;
 
 procedure TfmSettings.btnDefaultsClick(Sender: TObject);
 begin
   DefaultGuiConfig;
-  LoadColors;
+  LoadSettings;
 end;
 
 procedure TfmSettings.btnOKClick(Sender: TObject);
 begin
   DirectoryColor := cbDirColor.ButtonColor;
   FileColor := cbFileColor.ButtonColor;
+  case cbPlatform.ItemIndex of
+    0: begin
+      ProDosPlatform := ppAll;
+    end;
+    1: begin
+      ProDosPlatform := ppAppleII;
+    end;
+    2: begin
+      ProDosPlatform := ppAppleIII;
+    end;
+    3: begin
+      ProDosPlatform := ppAppleIIgs;
+    end;
+  end;
+  if cbTypeDisplay.ItemIndex >= 0 then begin
+    ProDosTypeDisplay := TProDosTypeFormat(cbTypeDisplay.ItemIndex);
+  end;
+  if cbTypeExport.ItemIndex >= 0 then begin
+    ProDosTypeExport := TProDosTypeFormat(cbTypeExport.ItemIndex);
+  end;
   try
     SaveGuiConfig;
   except

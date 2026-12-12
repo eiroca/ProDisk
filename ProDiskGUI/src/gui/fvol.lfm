@@ -118,6 +118,7 @@ object fmVol: TfmVol
     Top = 34
     Width = 738
     Align = alClient
+    AutoSortIndicator = True
     Columns = <    
       item
         Caption = 'Name'
@@ -125,11 +126,11 @@ object fmVol: TfmVol
       end    
       item
         Caption = 'Type'
-        Width = 45
+        Width = 55
       end    
       item
         Caption = 'Access'
-        Width = 55
+        Width = 65
       end    
       item
         Alignment = taRightJustify
@@ -139,15 +140,15 @@ object fmVol: TfmVol
       item
         Alignment = taRightJustify
         Caption = 'Blocks'
-        Width = 55
+        Width = 65
       end    
       item
         Caption = 'Created'
-        Width = 130
+        Width = 140
       end    
       item
         Caption = 'Modified'
-        Width = 125
+        Width = 135
       end    
       item
         Caption = 'Aux'
@@ -158,8 +159,10 @@ object fmVol: TfmVol
     PopupMenu = pmDir
     ReadOnly = True
     RowSelect = True
+    SortType = stData
     TabOrder = 0
     ViewStyle = vsReport
+    OnCompare = lvDirCompare
     OnCustomDrawItem = lvDirCustomDrawItem
     OnDblClick = lvDirDblClick
     OnKeyDown = lvDirKeyDown

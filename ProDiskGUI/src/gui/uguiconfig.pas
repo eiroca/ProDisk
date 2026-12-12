@@ -24,7 +24,7 @@ unit uGuiConfig;
 interface
 
 uses
-  SysUtils, Graphics;
+  SysUtils, Graphics, ProDos;
 
 var
   DirectoryColor: TColor = clNavy;
@@ -49,6 +49,9 @@ procedure DefaultGuiConfig;
 begin
   DirectoryColor := clNavy;
   FileColor := clWindowText;
+  ProDosPlatform := ppAll;
+  ProDosTypeDisplay := tfExt;
+  ProDosTypeExport := tfExt;
 end;
 
 procedure LoadGuiConfig;
@@ -63,6 +66,20 @@ begin
   try
     DirectoryColor := TColor(Ini.ReadInteger('Colors', 'Directory', integer(DirectoryColor)));
     FileColor := TColor(Ini.ReadInteger('Colors', 'File', integer(FileColor)));
+    ProDosPlatform := TProDosPlatform(Ini.ReadInteger('Types', 'Platform', integer(ProDosPlatform)));
+    if (Ord(ProDosPlatform) < Ord(Low(TProDosPlatform))) or (Ord(ProDosPlatform) > Ord(High(TProDosPlatform))) then begin
+      ProDosPlatform := ppAll;
+    end;
+    ProDosTypeDisplay := TProDosTypeFormat(Ini.ReadInteger('Types', 'Display', integer(ProDosTypeDisplay)));
+    if (Ord(ProDosTypeDisplay) < Ord(Low(TProDosTypeFormat))) or (Ord(ProDosTypeDisplay) > Ord(High(TProDosTypeFormat)))
+    then begin
+      ProDosTypeDisplay := tfExt;
+    end;
+    ProDosTypeExport := TProDosTypeFormat(Ini.ReadInteger('Types', 'Export', integer(ProDosTypeExport)));
+    if (Ord(ProDosTypeExport) < Ord(Low(TProDosTypeFormat))) or (Ord(ProDosTypeExport) > Ord(High(TProDosTypeFormat))) then
+    begin
+      ProDosTypeExport := tfExt;
+    end;
   finally
     Ini.Free;
   end;
@@ -77,6 +94,9 @@ begin
   try
     Ini.WriteInteger('Colors', 'Directory', integer(DirectoryColor));
     Ini.WriteInteger('Colors', 'File', integer(FileColor));
+    Ini.WriteInteger('Types', 'Platform', Ord(ProDosPlatform));
+    Ini.WriteInteger('Types', 'Display', Ord(ProDosTypeDisplay));
+    Ini.WriteInteger('Types', 'Export', Ord(ProDosTypeExport));
   finally
     Ini.Free;
   end;

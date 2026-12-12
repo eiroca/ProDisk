@@ -1,11 +1,11 @@
 object fmSettings: TfmSettings
   Left = 0
-  Height = 200
+  Height = 300
   Top = 0
   Width = 440
   BorderStyle = bsDialog
   Caption = 'Settings'
-  ClientHeight = 200
+  ClientHeight = 300
   ClientWidth = 440
   Position = poMainFormCenter
   LCLVersion = '4.8.0.0'
@@ -42,17 +42,79 @@ object fmSettings: TfmSettings
     ButtonColorSize = 16
     ButtonColor = clBlack
   end
+  object lblPlatform: TLabel
+    Left = 16
+    Height = 19
+    Top = 101
+    Width = 90
+    Caption = 'File type table:'
+  end
+  object cbPlatform: TComboBox
+    Left = 170
+    Height = 31
+    Top = 96
+    Width = 250
+    ItemHeight = 0
+    Items.Strings = (
+      'All'
+      'Apple II'
+      'Apple ///'
+      'Apple IIgs'
+    )
+    Style = csDropDownList
+    TabOrder = 3
+  end
+  object lblTypeDisplay: TLabel
+    Left = 16
+    Height = 19
+    Top = 141
+    Width = 83
+    Caption = 'Type display:'
+  end
+  object cbTypeDisplay: TComboBox
+    Left = 170
+    Height = 31
+    Top = 136
+    Width = 120
+    ItemHeight = 0
+    Items.Strings = (
+      'Ext'
+      'Hex'
+    )
+    Style = csDropDownList
+    TabOrder = 4
+  end
+  object lblTypeExport: TLabel
+    Left = 16
+    Height = 19
+    Top = 181
+    Width = 150
+    Caption = 'Import/export extension:'
+  end
+  object cbTypeExport: TComboBox
+    Left = 170
+    Height = 31
+    Top = 176
+    Width = 120
+    ItemHeight = 0
+    Items.Strings = (
+      'Ext'
+      'Hex'
+    )
+    Style = csDropDownList
+    TabOrder = 5
+  end
   object lblNote: TLabel
     Left = 16
     Height = 19
-    Top = 100
-    Width = 314
-    Caption = 'Colors are applied to open volume windows.'
+    Top = 221
+    Width = 408
+    Caption = 'Settings are applied to open volume windows.'
   end
   object btnDefaults: TButton
     Left = 16
     Height = 25
-    Top = 158
+    Top = 258
     Width = 90
     Caption = 'Defaults'
     TabOrder = 2
@@ -61,7 +123,7 @@ object fmSettings: TfmSettings
   object btnOK: TButton
     Left = 256
     Height = 25
-    Top = 158
+    Top = 258
     Width = 80
     Caption = 'OK'
     Default = True
@@ -71,7 +133,7 @@ object fmSettings: TfmSettings
   object btnCancel: TButton
     Left = 344
     Height = 25
-    Top = 158
+    Top = 258
     Width = 80
     Cancel = True
     Caption = 'Cancel'

@@ -127,7 +127,7 @@
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
       <OtherUnitFiles Value="gui;lib;ext"/>
-      <UnitOutputDirectory Value="../target/$(TargetCPU)-$(TargetOS)/lib/"/>
+      <UnitOutputDirectory Value="../target/$(TargetCPU)-$(TargetOS)/lib"/>
     </SearchPaths>
     <Linking>
       <Debugging>
